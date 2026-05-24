@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>382727763332-5fmmnpf9loohn03f3ivn11ds3si29djp.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.382727763332-5fmmnpf9loohn03f3ivn11ds3si29djp</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>382727763332-eqrno6v0ut616bnsmbojv76p2592bqr8.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyAjOT0I2TvMJFBkaFqEkhYbrOjjveNOBWw</string>
+	<key>GCM_SENDER_ID</key>
+	<string>382727763332</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.vauto.io</string>
+	<key>PROJECT_ID</key>
+	<string>volvoegyptapp</string>
+	<key>STORAGE_BUCKET</key>
+	<string>volvoegyptapp.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:382727763332:ios:559647356342a9b98019d1</string>
+</dict>
+</plist>

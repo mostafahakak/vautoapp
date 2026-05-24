@@ -1,0 +1,275 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:flutter_svg/svg.dart';
+import 'package:gap/gap.dart';
+import 'package:intl/intl.dart';
+import 'package:volvo/business/auth/auth_actions.dart';
+import 'package:volvo/business/auth/auth_selectors.dart';
+import 'package:volvo/business/base/hooks.dart';
+import 'package:volvo/business/settings/actions/change_theme.dart';
+import 'package:volvo/business/settings/selectors.dart';
+import 'package:volvo/business/volvo_data/volvo_data_actions.dart';
+import 'package:volvo/gen/assets.gen.dart';
+import 'package:volvo/ui/config/colors.dart';
+import 'package:volvo/ui/config/localization/app_localization.dart';
+import 'package:volvo/ui/config/text_styles/text_styles.dart';
+import 'package:volvo/ui/config/text_utils.dart';
+import 'package:volvo/ui/config/ui.dart';
+import 'package:volvo/ui/custom_app_bar/custom_app_bar.dart';
+import 'package:volvo/ui/screens/profile_screen/my_cars_screen/my_car_screen.dart';
+import 'package:volvo/ui/screens/profile_screen/my_service_bookings_screen.dart';
+
+class ProfileScreen extends HookWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final user = useCurrentUser();
+    final dispatch = useDispatch();
+    final appTheme = useCurrentTheme();
+    final canChangeTheme = useSelector((s) => s.settings.serverUserCanChangeTheme);
+
+    useEffect(() {
+      dispatch(FetchProfileAction());
+      dispatch(FetchHistoryAction());
+      dispatch(FetchServiceBookingsAction());
+      dispatch(FetchLoyaltyLevelsAction());
+      dispatch(FetchUserCarsAction());
+      return null;
+    }, const []);
+
+    final name = user != null
+        ? '${user.firstName} ${user.lastName}'
+        : translate(context, 'Guest_user');
+    final phone = user?.mobile ?? '';
+    final points = user?.mypoints?.toString() ?? '0';
+    final localeTag = Localizations.localeOf(context).toString();
+    final nextServiceLabel = user?.nextServiceDate != null
+        ? DateFormat.yMMMd(localeTag).format(user!.nextServiceDate!)
+        : '—';
+    final nextKm = '${user?.nextServiceKm ?? 0}';
+
+    Future<void> onRefresh() async {
+      await dispatch(FetchProfileAction());
+      await dispatch(FetchHistoryAction());
+      await dispatch(FetchServiceBookingsAction());
+      await dispatch(FetchLoyaltyLevelsAction());
+      await dispatch(FetchUserCarsAction());
+    }
+
+    return Scaffold(
+      appBar: CustomAppBar(title: translate(context, 'Your_Profile')),
+      body: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: RefreshIndicator(
+          onRefresh: onRefresh,
+          color: primaryColor,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+            children: [
+              Center(
+                child: SvgPicture.asset(
+                  Assets.profileCircle,
+                  height: 124,
+                  color: primaryColor,
+                ),
+              ),
+              TextUtils(
+                text: translate(context, 'Upload_image'),
+                style: TextStyles.bodyMedium(color: primaryColor, size: 14),
+              ),
+              const Gap(22),
+              _item(translate(context, 'profile_name'), name),
+              const Divider(thickness: .4, color: greyLightColor),
+              _item(translate(context, 'mobile_number'), phone),
+              const Divider(thickness: .4, color: greyLightColor),
+              const Gap(8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextUtils(
+                  text: translate(context, 'settings_appearance'),
+                  style: TextStyles.h1Bold(size: 14),
+                ),
+              ),
+              const Gap(8),
+              if (canChangeTheme)
+                _themeDropdown(context, appTheme, dispatch)
+              else
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: TextUtils(
+                    text: translate(context, 'theme_set_by_dealer'),
+                    style: TextStyles.bodyMedium(size: 12),
+                  ),
+                ),
+              const Gap(32),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                      flex: 2,
+                      child: InkWell(
+                          onTap: () {
+                            UI.push(context, const MyCarsScreen());
+                          },
+                          child: _cardWidget(
+                              Assets.myCars, translate(context, 'My_Cars')))),
+                  const Gap(32),
+                  Expanded(
+                      flex: 2,
+                      child: _cardWidget(Assets.award,
+                          '$points ${translate(context, 'Points_suffix')}')),
+                ],
+              ),
+              const Gap(32),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                      flex: 2,
+                      child: InkWell(
+                        onTap: () {
+                          UI.push(context, const MyServiceBookingsScreen());
+                        },
+                        child: _cardWidget(
+                            Assets.myHistory, translate(context, 'My_History')),
+                      )),
+                ],
+              ),
+              const Gap(30),
+              _nextService(context, nextServiceLabel, nextKm),
+              const Gap(30),
+            ],
+          ),
+        ),
+        ),
+      ),
+    );
+  }
+
+  Widget _themeDropdown(
+    BuildContext context,
+    String value,
+    dynamic dispatch,
+  ) {
+    return DropdownButtonFormField<String>(
+      value: {'light', 'dark', 'system'}.contains(value) ? value : 'light',
+      decoration: InputDecoration(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: primaryColor.withOpacity(0.5)),
+        ),
+      ),
+      items: [
+        DropdownMenuItem(
+          value: 'light',
+          child: Text(translate(context, 'theme_light')),
+        ),
+        DropdownMenuItem(
+          value: 'dark',
+          child: Text(translate(context, 'theme_dark')),
+        ),
+        DropdownMenuItem(
+          value: 'system',
+          child: Text(translate(context, 'theme_system')),
+        ),
+      ],
+      onChanged: (v) {
+        if (v != null) {
+          dispatch(ChangeThemeAction(v));
+        }
+      },
+    );
+  }
+
+  Widget _cardWidget(String icon, String title) {
+    return Container(
+      decoration: containerBoxDecoration,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 24),
+        child: Column(children: [
+          SvgPicture.asset(icon, color: primaryColor),
+          const Gap(8),
+          TextUtils(
+            text: title,
+            style: TextStyles.subtitleMedium(),
+          )
+        ]),
+      ),
+    );
+  }
+
+  Widget _item(String title, String content) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          TextUtils(
+            text: title,
+            style: TextStyles.captionMedium(size: 16),
+          ),
+          TextUtils(
+            text: content,
+            style: TextStyles.subtitleMedium(size: 16),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _nextService(
+      BuildContext context, String dateLabel, String kmLabel) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: primaryColor.withOpacity(0.85)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            SvgPicture.asset(
+              Assets.nextService,
+              color: primaryColor,
+            ),
+            Column(
+              children: [
+                TextUtils(
+                  text: translate(context, 'Next_service_to_be'),
+                  style: TextStyles.bodyMedium(),
+                ),
+                TextUtils(
+                  text: dateLabel,
+                  style: TextStyles.h1Bold(size: 18, color: primaryColor),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                Container(height: 30, color: primaryColor, width: 2),
+                const Gap(8),
+                Column(
+                  children: [
+                    TextUtils(
+                      text: kmLabel,
+                      style: TextStyles.h1Bold(size: 22, color: secondryColor),
+                    ),
+                    TextUtils(
+                      text: translate(context, 'KM'),
+                      style: TextStyles.caption(color: secondryColor),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          ],
+        ),
+      ),
+    );
+  }
+}
