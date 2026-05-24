@@ -97,6 +97,9 @@ class VolvoApiService {
   Future<Response> updateFcmToken({required String fcmToken}) =>
       _dio.post('/notification_token', data: {'fcm_token': fcmToken});
 
+  /// Soft-delete: deactivate account; data kept until admin restores access.
+  Future<Response> deleteAccount() => _dio.post('/delete_account');
+
   // ==================== CARS ====================
 
   Future<Response> listCarModels() => _dio.get('/list_car_model');

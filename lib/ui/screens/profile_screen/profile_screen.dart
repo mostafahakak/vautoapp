@@ -5,7 +5,8 @@ import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
 import 'package:volvo/business/auth/auth_actions.dart';
 import 'package:volvo/business/auth/auth_selectors.dart';
-import 'package:volvo/business/base/hooks.dart';
+import 'package:volvo/business/base/hooks.dart' show useDispatch, store;
+import 'package:volvo/business/base/hooks.dart' as hooks;
 import 'package:volvo/business/settings/actions/change_theme.dart';
 import 'package:volvo/business/settings/selectors.dart';
 import 'package:volvo/business/volvo_data/volvo_data_actions.dart';
@@ -16,6 +17,7 @@ import 'package:volvo/ui/config/text_styles/text_styles.dart';
 import 'package:volvo/ui/config/text_utils.dart';
 import 'package:volvo/ui/config/ui.dart';
 import 'package:volvo/ui/custom_app_bar/custom_app_bar.dart';
+import 'package:volvo/ui/screens/auth_screens/login_screen/login_screen.dart';
 import 'package:volvo/ui/screens/profile_screen/my_cars_screen/my_car_screen.dart';
 import 'package:volvo/ui/screens/profile_screen/my_service_bookings_screen.dart';
 
@@ -26,8 +28,9 @@ class ProfileScreen extends HookWidget {
   Widget build(BuildContext context) {
     final user = useCurrentUser();
     final dispatch = useDispatch();
+    final isLoading = useAuthLoading();
     final appTheme = useCurrentTheme();
-    final canChangeTheme = useSelector((s) => s.settings.serverUserCanChangeTheme);
+    final canChangeTheme = hooks.useSelector((s) => s.settings.serverUserCanChangeTheme);
 
     useEffect(() {
       dispatch(FetchProfileAction());
@@ -55,6 +58,39 @@ class ProfileScreen extends HookWidget {
       await dispatch(FetchServiceBookingsAction());
       await dispatch(FetchLoyaltyLevelsAction());
       await dispatch(FetchUserCarsAction());
+    }
+
+    Future<void> confirmDeleteAccount() async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(translate(context, 'delete_account_title')),
+          content: Text(translate(context, 'delete_account_message')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(translate(context, 'delete_account_cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                translate(context, 'delete_account_confirm'),
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+
+      await dispatch(DeleteAccountAction());
+      if (!context.mounted) return;
+      if (store.state.auth.isLoggedIn) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(translate(context, 'delete_account_success'))),
+      );
+      UI.pushReplaceAll(context, const LoginScreen());
     }
 
     return Scaffold(
@@ -139,6 +175,32 @@ class ProfileScreen extends HookWidget {
               ),
               const Gap(30),
               _nextService(context, nextServiceLabel, nextKm),
+              const Gap(30),
+              const Divider(thickness: .4, color: greyLightColor),
+              const Gap(16),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextUtils(
+                  text: translate(context, 'settings_account'),
+                  style: TextStyles.h1Bold(size: 14),
+                ),
+              ),
+              const Gap(12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: isLoading ? null : confirmDeleteAccount,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: rejectedColor.primary,
+                    side: BorderSide(color: rejectedColor.primary.withOpacity(0.6)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: Text(translate(context, 'delete_account_button')),
+                ),
+              ),
               const Gap(30),
             ],
           ),

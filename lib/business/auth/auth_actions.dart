@@ -385,6 +385,39 @@ class SetLoyaltyThemePackAction extends ReduxAction<AppState> {
   }
 }
 
+class DeleteAccountAction extends ReduxAction<AppState> {
+  @override
+  Future<AppState?> reduce() async {
+    dispatch(SetAuthLoadingAction(true));
+    try {
+      final api = locator<VolvoApiService>();
+      final response = await api.deleteAccount();
+      dispatch(SetAuthLoadingAction(false));
+      if (response.statusCode == 200) {
+        final pack = state.auth.loyaltyThemePack;
+        LoyaltyThemeBridge.sync(pack);
+        return state.copyWith(
+          auth: AuthState(loyaltyThemePack: pack),
+        );
+      }
+      final error =
+          parseDjangoRestError(response.data, fallback: 'Could not delete account');
+      dispatch(SetAuthErrorAction(error));
+      return null;
+    } on DioError catch (e) {
+      dispatch(SetAuthLoadingAction(false));
+      final errorMsg =
+          parseDjangoRestError(e.response?.data, fallback: 'Could not delete account');
+      dispatch(SetAuthErrorAction(errorMsg));
+      return null;
+    } catch (_) {
+      dispatch(SetAuthLoadingAction(false));
+      dispatch(SetAuthErrorAction('Could not delete account'));
+      return null;
+    }
+  }
+}
+
 class LogoutAction extends ReduxAction<AppState> {
   @override
   AppState? reduce() {

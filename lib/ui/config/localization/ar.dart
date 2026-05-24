@@ -923,6 +923,16 @@ Map<String, String> ar = {
       "يرجى اختيار بند واحد على الأقل لكل خدمة تتضمن بنوداً.",
   "currency_egp_short": "ج.م",
   "settings_appearance": "المظهر",
+  "settings_account": "الحساب",
+  "delete_account_button": "حذف الملف الشخصي",
+  "delete_account_title": "حذف الملف الشخصي؟",
+  "delete_account_message":
+      "هل أنت متأكد أنك تريد حذف ملفك الشخصي؟ سيتم تسجيل خروجك ولن تتمكن من تسجيل الدخول مرة أخرى بهذا الرقم حتى يعيد الوكيل تفعيل حسابك. سيتم الاحتفاظ ببياناتك على خوادمنا.",
+  "delete_account_confirm": "نعم، احذف",
+  "delete_account_cancel": "إلغاء",
+  "delete_account_success": "تم إلغاء تفعيل ملفك الشخصي.",
+  "auth_account_deactivated":
+      "تم إلغاء تفعيل هذا الحساب. تواصل مع الوكيل لاستعادة الوصول.",
   "theme_light": "فاتح",
   "theme_dark": "داكن",
   "theme_system": "حسب الجهاز",

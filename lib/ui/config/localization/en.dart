@@ -425,6 +425,16 @@ Map<String, String> en = {
       "Please select at least one line item for each service that lists them.",
   "currency_egp_short": "EGP",
   "settings_appearance": "Appearance",
+  "settings_account": "Account",
+  "delete_account_button": "Delete profile",
+  "delete_account_title": "Delete profile?",
+  "delete_account_message":
+      "Are you sure you want to delete your profile? You will be signed out and cannot sign in again with this phone number until the dealer restores your account. Your data will be kept on our servers.",
+  "delete_account_confirm": "Yes, delete",
+  "delete_account_cancel": "Cancel",
+  "delete_account_success": "Your profile has been deactivated.",
+  "auth_account_deactivated":
+      "This account was deactivated. Contact the dealer to restore access.",
   "theme_light": "Light",
   "theme_dark": "Dark",
   "theme_system": "System",
