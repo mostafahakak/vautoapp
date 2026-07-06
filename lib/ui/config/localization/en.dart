@@ -447,6 +447,7 @@ Map<String, String> en = {
       "No maintenance schedule is available for your saved vehicle yet. Add your car under Profile → My Cars, or check back later.",
   "maint_step_select_car": "1. Select your vehicle",
   "maint_step_select_type": "2. Select maintenance type",
+  "maint_choose_type": "Choose maintenance type",
   "maint_no_verified_cars":
       "You need at least one dealer-approved vehicle. Open Profile → My Cars.",
   "maint_no_types": "Maintenance types are not configured yet. Please check back later.",
@@ -459,6 +460,13 @@ Map<String, String> en = {
   "maint_image_error": "Could not load schedule image.",
   "maint_no_image": "No diagram image for this entry.",
   "maint_plate": "Plate",
+
+  "profile_edit_name_title": "Edit name",
+  "profile_edit_name_button": "Edit name",
+  "profile_save": "Save",
+  "profile_cancel": "Cancel",
+  "profile_name_required": "Please enter your first and last name.",
+  "profile_updated": "Profile updated.",
 
   "wa_booking_title": "Service booking — Volvo",
   "wa_booking_location": "Location",

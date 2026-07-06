@@ -21,7 +21,12 @@ class FetchCarModelsAction extends ReduxAction<AppState> {
       final api = locator<VolvoApiService>();
       final response = await api.listCarModels();
       if (response.statusCode == 200) {
-        final list = mapVolvoDataList(response.data, CarModelData.fromJson);
+        final list = mapVolvoDataList(response.data, CarModelData.fromJson)
+          ..sort((a, b) {
+            final byOrder = a.sortOrder.compareTo(b.sortOrder);
+            if (byOrder != 0) return byOrder;
+            return a.id.compareTo(b.id);
+          });
         return state.copyWith(
           volvoData: state.volvoData.copyWith(carModels: list),
         );

@@ -945,6 +945,7 @@ Map<String, String> ar = {
       "لا يوجد جدول صيانة لطراز سيارتك المحفوظ بعد. أضف سيارتك من الملف الشخصي ← سياراتي، أو تحقق لاحقاً.",
   "maint_step_select_car": "١. اختر مركبتك",
   "maint_step_select_type": "٢. اختر نوع الصيانة",
+  "maint_choose_type": "اختر نوع الصيانة",
   "maint_no_verified_cars":
       "يلزم مركبة واحدة على الأقل معتمدة من الوكيل. افتح الملف الشخصي ← سياراتي.",
   "maint_no_types": "أنواع الصيانة غير مضافة بعد. حاول لاحقاً.",
@@ -956,6 +957,13 @@ Map<String, String> ar = {
   "maint_image_error": "تعذر تحميل صورة الجدول.",
   "maint_no_image": "لا توجد صورة مخطط لهذا العنصر.",
   "maint_plate": "اللوحة",
+
+  "profile_edit_name_title": "تعديل الاسم",
+  "profile_edit_name_button": "تعديل الاسم",
+  "profile_save": "حفظ",
+  "profile_cancel": "إلغاء",
+  "profile_name_required": "من فضلك أدخل الاسم الأول واسم العائلة.",
+  "profile_updated": "تم تحديث الملف الشخصي.",
 
   "wa_booking_title": "حجز صيانة — فولفو",
   "wa_booking_location": "الموقع",

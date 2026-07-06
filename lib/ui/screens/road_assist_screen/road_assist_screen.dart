@@ -1,26 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:volvo/business/base/hooks.dart';
+import 'package:volvo/data/models/service_models.dart';
 import 'package:volvo/gen/assets.gen.dart';
 import 'package:volvo/ui/config/colors.dart';
 import 'package:volvo/ui/config/localization/app_localization.dart';
 import 'package:volvo/ui/config/text_styles/text_styles.dart';
 import 'package:volvo/ui/config/text_utils.dart';
 import 'package:volvo/ui/custom_app_bar/custom_app_bar.dart';
+import 'package:volvo/ui/utils/volvo_contact.dart';
 
 /// Third-party winch numbers only — Volvo does not provide this service.
 class RoadAssistScreen extends HookWidget {
   const RoadAssistScreen({super.key});
 
-  static const _winch1 = '+201234567890';
-  static const _winch2 = '+201098765432';
-
   @override
   Widget build(BuildContext context) {
+    final contacts =
+        useSelector<List<WinchContactData>>((s) => s.volvoData.winchContacts);
+    final fallback = <WinchContactData>[
+      WinchContactData(
+        name: translate(context, 'road_assist_line_1'),
+        phoneE164: '+201234567890',
+      ),
+      WinchContactData(
+        name: translate(context, 'road_assist_line_2'),
+        phoneE164: '+201098765432',
+      ),
+    ];
+    final rows = contacts.isNotEmpty ? contacts : fallback;
+
     return Scaffold(
-      appBar: CustomAppBar(
-          title: translate(context, 'app_title_road_assist')),
+      appBar: CustomAppBar(title: translate(context, 'app_title_road_assist')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -47,11 +59,21 @@ class RoadAssistScreen extends HookWidget {
               style: TextStyles.bodyMedium(),
             ),
             const Gap(24),
-            _phoneCard(
-                context, translate(context, 'road_assist_line_1'), _winch1),
-            const Gap(12),
-            _phoneCard(
-                context, translate(context, 'road_assist_line_2'), _winch2),
+            ...rows.asMap().entries.map((entry) {
+              final i = entry.key;
+              final row = entry.value;
+              final fallbackName = i == 0
+                  ? translate(context, 'road_assist_line_1')
+                  : i == 1
+                      ? translate(context, 'road_assist_line_2')
+                      : '${translate(context, 'road_assist_winch_title')} ${i + 1}';
+              final name =
+                  row.name.trim().isNotEmpty ? row.name.trim() : fallbackName;
+              return Padding(
+                padding: EdgeInsets.only(bottom: i == rows.length - 1 ? 0 : 12),
+                child: _phoneCard(context, name, row.phoneE164),
+              );
+            }),
           ],
         ),
       ),
@@ -59,6 +81,7 @@ class RoadAssistScreen extends HookWidget {
   }
 
   Widget _phoneCard(BuildContext context, String label, String e164) {
+    final phoneDisplay = formatPhoneDisplay(e164);
     return Material(
       color: whiteColor,
       borderRadius: BorderRadius.circular(16),
@@ -66,10 +89,7 @@ class RoadAssistScreen extends HookWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () async {
-          final uri = Uri.parse('tel:${e164.replaceAll(' ', '')}');
-          if (await canLaunchUrl(uri)) {
-            await launchUrl(uri);
-          }
+          await callPhoneNumber(e164);
         },
         child: Padding(
           padding: const EdgeInsets.all(20),
@@ -83,7 +103,7 @@ class RoadAssistScreen extends HookWidget {
                   children: [
                     TextUtils(text: label, style: TextStyles.subtitleMedium()),
                     TextUtils(
-                      text: e164,
+                      text: phoneDisplay,
                       style: TextStyles.h1Bold(size: 16),
                     ),
                   ],

@@ -20,40 +20,65 @@ double? _parseCoordLoose(String? raw) {
   if (raw == null) return null;
   var s = raw.trim();
   if (s.isEmpty) return null;
-  // "30,0444" or "30.0444" — normalize single comma as decimal separator when no second number
-  final commaIdx = s.indexOf(',');
-  if (commaIdx > 0 && s.indexOf(',', commaIdx + 1) < 0 && !s.contains('.')) {
-    s = '${s.substring(0, commaIdx)}.${s.substring(commaIdx + 1)}';
+  s = s.replaceAll('−', '-');
+  // Keep only the first signed numeric token (dashboard sometimes stores extra text).
+  final m = RegExp(r'[-+]?\d+(?:[.,]\d+)?').firstMatch(s);
+  if (m != null) {
+    s = m.group(0) ?? s;
   }
+  // "30,0444" or "30.0444"
+  if (s.contains(',') && !s.contains('.')) s = s.replaceAll(',', '.');
   return double.tryParse(s.replaceAll(RegExp(r'\s'), ''));
 }
 
 /// Extracts lat/lng from common Google Maps URLs when dashboard fields are empty.
 LatLng? _latLngFromMapsUrl(String? url) {
   if (url == null || url.trim().isEmpty) return null;
-  final u = url.trim();
+  final raw = url.trim();
+  final decoded = Uri.decodeFull(raw);
 
-  final atMatch = RegExp(r'@(-?\d+\.?\d*),(-?\d+\.?\d*)').firstMatch(u);
-  if (atMatch != null) {
-    final lat = double.tryParse(atMatch.group(1)!);
-    final lng = double.tryParse(atMatch.group(2)!);
-    if (lat != null && lng != null) return LatLng(lat, lng);
+  LatLng? parsePair(String a, String b) {
+    final lat = _parseCoordLoose(a);
+    final lng = _parseCoordLoose(b);
+    if (lat == null || lng == null) return null;
+    if (lat.abs() > 90 || lng.abs() > 180) return null;
+    return LatLng(lat, lng);
   }
 
-  final qMatch =
-      RegExp(r'[?&]q=(-?\d+\.?\d*)[+,]+(-?\d+\.?\d*)').firstMatch(u);
-  if (qMatch != null) {
-    final lat = double.tryParse(qMatch.group(1)!);
-    final lng = double.tryParse(qMatch.group(2)!);
-    if (lat != null && lng != null) return LatLng(lat, lng);
+  LatLng? fromRegex(String input, RegExp rx) {
+    final m = rx.firstMatch(input);
+    if (m == null) return null;
+    final g1 = m.group(1);
+    final g2 = m.group(2);
+    if (g1 == null || g2 == null) return null;
+    return parsePair(g1, g2);
   }
 
-  final d3 = RegExp(r'!3d(-?\d+\.?\d*)').firstMatch(u);
-  final d4 = RegExp(r'!4d(-?\d+\.?\d*)').firstMatch(u);
+  final atLatLng = fromRegex(
+      decoded, RegExp(r'@([-+]?\d+(?:[.,]\d+)?),([-+]?\d+(?:[.,]\d+)?)'));
+  if (atLatLng != null) return atLatLng;
+
+  for (final text in [raw, decoded]) {
+    final qLatLng = fromRegex(
+        text,
+        RegExp(
+            r'[?&](?:q|query|ll|daddr)=([-+]?\d+(?:[.,]\d+)?)(?:%2C|,|\+)+([-+]?\d+(?:[.,]\d+)?)'));
+    if (qLatLng != null) return qLatLng;
+  }
+
+  final d3 = RegExp(r'!3d([-+]?\d+(?:[.,]\d+)?)').firstMatch(decoded);
+  final d4 = RegExp(r'!4d([-+]?\d+(?:[.,]\d+)?)').firstMatch(decoded);
   if (d3 != null && d4 != null) {
-    final lat = double.tryParse(d3.group(1)!);
-    final lng = double.tryParse(d4.group(1)!);
-    if (lat != null && lng != null) return LatLng(lat, lng);
+    final viaD = parsePair(d3.group(1) ?? '', d4.group(1) ?? '');
+    if (viaD != null) return viaD;
+  }
+
+  // Fallback: pick first plausible lat,lng pair in the full text.
+  final anyPair = RegExp(r'([-+]?\d+(?:[.,]\d+)?)[,\s]+([-+]?\d+(?:[.,]\d+)?)')
+      .allMatches(decoded);
+  for (final m in anyPair) {
+    final ll = parsePair(m.group(1) ?? '', m.group(2) ?? '');
+    if (ll != null) return ll;
   }
 
   return null;
@@ -62,10 +87,7 @@ LatLng? _latLngFromMapsUrl(String? url) {
 LatLng? _branchLatLng(BranchData b) {
   var lat = _parseCoordLoose(b.latitude);
   var lng = _parseCoordLoose(b.langitude);
-  if (lat != null &&
-      lng != null &&
-      lat.abs() <= 90 &&
-      lng.abs() <= 180) {
+  if (lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180) {
     return LatLng(lat, lng);
   }
   final fromLink = _latLngFromMapsUrl(b.mapsUrl);
@@ -73,10 +95,7 @@ LatLng? _branchLatLng(BranchData b) {
   // Some datasets store swapped columns; try reverse if plausible.
   lat = _parseCoordLoose(b.langitude);
   lng = _parseCoordLoose(b.latitude);
-  if (lat != null &&
-      lng != null &&
-      lat.abs() <= 90 &&
-      lng.abs() <= 180) {
+  if (lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180) {
     return LatLng(lat, lng);
   }
   return null;
@@ -120,8 +139,7 @@ class FindUsBranchesScreen extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final dispatch = useDispatch();
-    final branches =
-        useSelector<List<BranchData>>((s) => s.volvoData.branches);
+    final branches = useSelector<List<BranchData>>((s) => s.volvoData.branches);
     final loaded = useState(false);
 
     useEffect(() {
@@ -146,8 +164,7 @@ class FindUsBranchesScreen extends HookWidget {
 
     final mapController = useMemoized(MapController.new, const []);
     final fitSignature = branches
-        .map((b) =>
-            '${b.id}|${b.latitude}|${b.langitude}|${b.mapsUrl ?? ''}')
+        .map((b) => '${b.id}|${b.latitude}|${b.langitude}|${b.mapsUrl ?? ''}')
         .join('~');
 
     void fitMapToBranches() {
@@ -218,8 +235,8 @@ class FindUsBranchesScreen extends HookWidget {
                                   end: Alignment.bottomRight,
                                   colors: [
                                     kVolvoPrimaryBlue,
-                                    Color.lerp(
-                                            kVolvoPrimaryBlue, secondryColor, 0.35)!
+                                    Color.lerp(kVolvoPrimaryBlue, secondryColor,
+                                            0.35)!
                                         .withValues(alpha: 0.95),
                                   ],
                                 ),
@@ -230,8 +247,7 @@ class FindUsBranchesScreen extends HookWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   TextUtils(
-                                    text:
-                                        translate(context, 'find_us_centers'),
+                                    text: translate(context, 'find_us_centers'),
                                     style: TextStyles.h1Bold(
                                       size: 22,
                                       color: whiteColor,
@@ -240,8 +256,7 @@ class FindUsBranchesScreen extends HookWidget {
                                   const Gap(10),
                                   TextUtils(
                                     truncate: false,
-                                    text:
-                                        translate(context, 'find_us_intro'),
+                                    text: translate(context, 'find_us_intro'),
                                     style: TextStyles.bodyMedium(
                                       size: 14,
                                       color: Color.lerp(
@@ -256,8 +271,7 @@ class FindUsBranchesScreen extends HookWidget {
                             ),
                             const Gap(20),
                             TextUtils(
-                              text: translate(
-                                  context, 'find_us_map_heading'),
+                              text: translate(context, 'find_us_map_heading'),
                               style: TextStyles.subtitleMedium(
                                 size: 15,
                                 color: secondryColor,
@@ -310,8 +324,8 @@ class FindUsBranchesScreen extends HookWidget {
                                           if (_branchLatLng(branches[i]) !=
                                               null)
                                             Marker(
-                                              point: _branchLatLng(
-                                                  branches[i])!,
+                                              point:
+                                                  _branchLatLng(branches[i])!,
                                               width: 44,
                                               height: 44,
                                               builder: (ctx) => Container(
@@ -324,8 +338,8 @@ class FindUsBranchesScreen extends HookWidget {
                                                           .withValues(
                                                               alpha: 0.35),
                                                       blurRadius: 8,
-                                                      offset: const Offset(
-                                                          0, 2),
+                                                      offset:
+                                                          const Offset(0, 2),
                                                     ),
                                                   ],
                                                 ),
@@ -362,8 +376,7 @@ class FindUsBranchesScreen extends HookWidget {
                             ),
                             const Gap(6),
                             TextUtils(
-                              text: translate(
-                                  context, 'find_us_list_subtitle'),
+                              text: translate(context, 'find_us_list_subtitle'),
                               style: TextStyles.caption(
                                 size: 12,
                                 color: captionTextColor,
@@ -494,8 +507,7 @@ class _BranchLocationCard extends StatelessWidget {
                           onPressed: () => openBranchMaps(branch),
                           icon: const Icon(Icons.map_outlined, size: 20),
                           label: TextUtils(
-                            text: translate(
-                                context, 'find_us_google_maps'),
+                            text: translate(context, 'find_us_google_maps'),
                             style: TextStyles.subtitleMedium(
                                 color: primaryColor, size: 14),
                           ),

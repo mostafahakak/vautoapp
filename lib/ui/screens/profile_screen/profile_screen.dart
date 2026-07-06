@@ -93,6 +93,87 @@ class ProfileScreen extends HookWidget {
       UI.pushReplaceAll(context, const LoginScreen());
     }
 
+    Future<void> editName() async {
+      final firstCtrl = TextEditingController(text: user?.firstName ?? '');
+      final lastCtrl = TextEditingController(text: user?.lastName ?? '');
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Text(
+            translate(context, 'profile_edit_name_title'),
+            style: TextStyles.h1Bold(size: 16),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: firstCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: translate(context, 'First_Name'),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const Gap(12),
+              TextField(
+                controller: lastCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: translate(context, 'Last_Name'),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(translate(context, 'profile_cancel')),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryColor,
+                foregroundColor: whiteColor,
+              ),
+              child: Text(translate(context, 'profile_save')),
+            ),
+          ],
+        ),
+      );
+
+      final fn = firstCtrl.text.trim();
+      final ln = lastCtrl.text.trim();
+      firstCtrl.dispose();
+      lastCtrl.dispose();
+
+      if (saved != true || !context.mounted) return;
+      if (fn.isEmpty || ln.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(translate(context, 'profile_name_required'))),
+        );
+        return;
+      }
+
+      await dispatch(UpdateProfileAction(
+        email: user?.email ?? '',
+        mobile: user?.mobile ?? '',
+        firstName: fn,
+        lastName: ln,
+      ));
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(translate(context, 'profile_updated'))),
+      );
+    }
+
     return Scaffold(
       appBar: CustomAppBar(title: translate(context, 'Your_Profile')),
       body: Padding(
@@ -104,23 +185,13 @@ class ProfileScreen extends HookWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             child: Column(
             children: [
-              Center(
-                child: SvgPicture.asset(
-                  Assets.profileCircle,
-                  height: 124,
-                  color: primaryColor,
-                ),
+              _profileHeader(
+                context: context,
+                name: name,
+                phone: phone,
+                onEditName: user != null && !isLoading ? editName : null,
               ),
-              TextUtils(
-                text: translate(context, 'Upload_image'),
-                style: TextStyles.bodyMedium(color: primaryColor, size: 14),
-              ),
-              const Gap(22),
-              _item(translate(context, 'profile_name'), name),
-              const Divider(thickness: .4, color: greyLightColor),
-              _item(translate(context, 'mobile_number'), phone),
-              const Divider(thickness: .4, color: greyLightColor),
-              const Gap(8),
+              const Gap(20),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextUtils(
@@ -264,20 +335,87 @@ class ProfileScreen extends HookWidget {
     );
   }
 
-  Widget _item(String title, String content) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    if (parts.isEmpty) return '';
+    final first = parts.first;
+    final last = parts.length > 1 ? parts.last : '';
+    final a = first.isNotEmpty ? first[0] : '';
+    final b = last.isNotEmpty ? last[0] : '';
+    return (a + b).toUpperCase();
+  }
+
+  Widget _profileHeader({
+    required BuildContext context,
+    required String name,
+    required String phone,
+    VoidCallback? onEditName,
+  }) {
+    final initials = _initials(name);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: whiteColor,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: shadow1,
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          TextUtils(
-            text: title,
-            style: TextStyles.captionMedium(size: 16),
+          Container(
+            width: 64,
+            height: 64,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: primaryColor,
+              shape: BoxShape.circle,
+            ),
+            child: initials.isNotEmpty
+                ? Text(
+                    initials,
+                    style: TextStyles.h1Bold(color: whiteColor, size: 22),
+                  )
+                : const Icon(Icons.person, color: whiteColor, size: 32),
           ),
-          TextUtils(
-            text: content,
-            style: TextStyles.subtitleMedium(size: 16),
+          const Gap(14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyles.h1Bold(color: primaryTextColor, size: 18),
+                ),
+                if (phone.isNotEmpty) ...[
+                  const Gap(4),
+                  Row(
+                    children: [
+                      Icon(Icons.phone_outlined,
+                          size: 14, color: greyDarkColor),
+                      const Gap(6),
+                      Expanded(
+                        child: Text(
+                          phone,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyles.bodyRegular(
+                              color: greyDarkColor, size: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
+          if (onEditName != null)
+            IconButton(
+              onPressed: onEditName,
+              tooltip: translate(context, 'profile_edit_name_button'),
+              icon: Icon(Icons.edit_outlined, color: primaryColor),
+            ),
         ],
       ),
     );

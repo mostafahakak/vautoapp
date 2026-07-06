@@ -8,14 +8,13 @@ import 'package:volvo/business/base/hooks.dart';
 import 'package:volvo/business/volvo_data/volvo_data_actions.dart';
 import 'package:volvo/data/models/car_models.dart';
 import 'package:volvo/data/models/service_models.dart';
-import 'package:volvo/gen/assets.gen.dart';
 import 'package:volvo/ui/config/colors.dart';
 import 'package:volvo/ui/config/localization/app_localization.dart';
 import 'package:volvo/ui/config/loading.dart';
 import 'package:volvo/ui/config/text_styles/text_styles.dart';
-import 'package:volvo/ui/config/text_utils.dart';
 import 'package:volvo/ui/custom_app_bar/custom_app_bar.dart';
 import 'package:volvo/ui/utils/locale_text.dart';
+import 'package:volvo/ui/widgets/maintenance_type_dropdown.dart';
 
 class MaintenanceScheduleScreen extends HookWidget {
   /// TEST ONLY: long-press home tile to open without verification — remove later.
@@ -32,22 +31,25 @@ class MaintenanceScheduleScreen extends HookWidget {
     final verified = useIsAccountVerified();
     final schedules = useSelector<List<MaintenanceScheduleData>>(
         (state) => state.volvoData.maintenanceSchedules);
-    final types =
-        useSelector<List<MaintenanceScheduleTypeData>>((s) => s.volvoData.maintenanceScheduleTypes);
+    final types = useSelector<List<MaintenanceScheduleTypeData>>(
+        (s) => s.volvoData.maintenanceScheduleTypes);
     final userCars = useSelector<List<UserCarData>>((s) => s.volvoData.userCars);
-    final carModels = useSelector<List<CarModelData>>((s) => s.volvoData.carModels);
+    final carModels =
+        useSelector<List<CarModelData>>((s) => s.volvoData.carModels);
 
     final selectedUserCarId = useState<int?>(null);
     final selectedTypeId = useState<int?>(null);
     final loading = useState(false);
 
-    String carModelLabel(int modelId) {
-      try {
-        return carModels.firstWhere((m) => m.id == modelId).carModel;
-      } catch (_) {
-        return '#$modelId';
+    CarModelData? carModelFor(int modelId) {
+      for (final m in carModels) {
+        if (m.id == modelId) return m;
       }
+      return null;
     }
+
+    String carModelLabel(int modelId) =>
+        carModelFor(modelId)?.carModel ?? '#$modelId';
 
     useEffect(() {
       unawaited(Future(() async {
@@ -94,16 +96,16 @@ class MaintenanceScheduleScreen extends HookWidget {
 
     if (!verified && !bypassVerificationTest) {
       return Scaffold(
+        backgroundColor: backGroundColor,
         appBar: CustomAppBar(
             title: translate(context, 'app_title_maintenance_schedule')),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
-            child: TextUtils(
+            child: Text(
+              translate(context, 'maint_needs_verification'),
               textAlign: TextAlign.center,
-              truncate: false,
-              text: translate(context, 'maint_needs_verification'),
-              style: TextStyles.bodyMedium(),
+              style: TextStyles.bodyMedium(color: greyDarkColor, size: 14),
             ),
           ),
         ),
@@ -111,272 +113,340 @@ class MaintenanceScheduleScreen extends HookWidget {
     }
 
     final verifiedCars = userCars.where((c) => c.isVerified).toList();
-
-    MaintenanceScheduleData? current;
-    if (selectedUserCarId.value != null && selectedTypeId.value != null) {
-      current = schedules.isNotEmpty ? schedules.first : null;
-    }
+    final bothSelected =
+        selectedUserCarId.value != null && selectedTypeId.value != null;
 
     return Scaffold(
+      backgroundColor: backGroundColor,
       appBar: CustomAppBar(
           title: translate(context, 'app_title_maintenance_schedule')),
-      body: Column(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
           if (bypassVerificationTest && !verified)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              color: warningLightColor,
-              child: TextUtils(
-                truncate: false,
-                text: translate(context, 'test_verification_bypass_banner'),
-                style: TextStyles.captionMedium(size: 12),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12.0),
-            child: Image.asset(
-              Assets.newlogowhiteblue.path,
-              height: 80,
-            ),
-          ),
-          Expanded(
-            child: Container(
-              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: secondryColor,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(40)),
+                color: warningLightColor,
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-                children: [
-                  TextUtils(
-                    text: translate(context, 'maint_step_select_car'),
-                    style: TextStyles.h1Bold(size: 16, color: whiteColor),
-                  ),
-                  const Gap(10),
-                  if (verifiedCars.isEmpty)
-                    TextUtils(
-                      truncate: false,
-                      text: translate(context, 'maint_no_verified_cars'),
-                      style: TextStyles.bodyMedium(color: whiteColor, size: 14),
-                    )
-                  else
-                    ...verifiedCars.map((c) {
-                      final selected = selectedUserCarId.value == c.id;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Material(
-                          color: selected
-                              ? whiteColor.withValues(alpha: 0.2)
-                              : whiteColor.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                          child: InkWell(
-                            onTap: () {
-                              selectedUserCarId.value = c.id;
-                              selectedTypeId.value = null;
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    selected
-                                        ? Icons.radio_button_checked
-                                        : Icons.radio_button_off,
-                                    color: whiteColor,
-                                    size: 22,
-                                  ),
-                                  const Gap(12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        TextUtils(
-                                          text: carModelLabel(c.carModel),
-                                          style: TextStyles.subtitleMedium(
-                                            color: whiteColor,
-                                            size: 15,
-                                          ),
-                                        ),
-                                        TextUtils(
-                                          text:
-                                              '${translate(context, 'maint_plate')}: ${c.plateNumber}',
-                                          style: TextStyles.caption(
-                                            color: whiteColor.withValues(
-                                                alpha: 0.85),
-                                            size: 12,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  if (selectedUserCarId.value != null) ...[
-                    const Gap(22),
-                    TextUtils(
-                      text: translate(context, 'maint_step_select_type'),
-                      style: TextStyles.h1Bold(size: 16, color: whiteColor),
-                    ),
-                    const Gap(10),
-                    if (types.isEmpty)
-                      TextUtils(
-                        truncate: false,
-                        text: translate(context, 'maint_no_types'),
-                        style: TextStyles.bodyMedium(color: whiteColor, size: 14),
-                      )
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: types.map((t) {
-                          final sel = selectedTypeId.value == t.id;
-                          return ChoiceChip(
-                            label: Text(
-                              localizedEnAr(context, t.name, t.nameAr),
-                            ),
-                            selected: sel,
-                            onSelected: (_) {
-                              selectedTypeId.value = t.id;
-                            },
-                            selectedColor: primaryLightColor,
-                            labelStyle: TextStyle(
-                              color: sel ? primaryColor : whiteColor,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            backgroundColor:
-                                whiteColor.withValues(alpha: 0.12),
-                            side: BorderSide(
-                              color: sel ? primaryLightColor : greyLightColor,
-                            ),
-                          );
-                        }).toList(),
+              child: Text(
+                translate(context, 'test_verification_bypass_banner'),
+                style: TextStyles.captionMedium(size: 12, color: primaryTextColor),
+              ),
+            ),
+
+          // Step 1 — select vehicle
+          _StepHeader(
+            number: '1',
+            title: translate(context, 'maint_step_select_car'),
+          ),
+          const Gap(12),
+          if (verifiedCars.isEmpty)
+            _InfoCard(
+              icon: Icons.directions_car_outlined,
+              text: translate(context, 'maint_no_verified_cars'),
+            )
+          else
+            ...verifiedCars.map((c) {
+              final selected = selectedUserCarId.value == c.id;
+              final model = carModelFor(c.carModel);
+              final subtitleParts = <String>[
+                if (c.modelYear > 0) '${c.modelYear}',
+                if (c.plateNumber.trim().isNotEmpty)
+                  '${translate(context, 'maint_plate')}: ${c.plateNumber.trim()}',
+              ];
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _SelectableCard(
+                  selected: selected,
+                  onTap: () {
+                    selectedUserCarId.value = c.id;
+                    selectedTypeId.value = null;
+                  },
+                  child: Row(
+                    children: [
+                      Icon(
+                        selected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_off,
+                        color: selected ? primaryColor : greyDarkColor,
+                        size: 22,
                       ),
-                  ],
-                  if (loading.value &&
-                      selectedUserCarId.value != null &&
-                      selectedTypeId.value != null)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(child: LoadingWidget()),
-                    ),
-                  if (!loading.value &&
-                      selectedUserCarId.value != null &&
-                      selectedTypeId.value != null) ...[
-                    const Gap(24),
-                    if (current == null)
-                      TextUtils(
-                        truncate: false,
-                        text: translate(context, 'maint_no_match'),
-                        style: TextStyles.bodyMedium(color: whiteColor, size: 14),
-                      )
-                    else ...[
-                      Builder(
-                        builder: (context) {
-                          final sched = current!;
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              TextUtils(
-                                text: translate(context, 'maint_schedule_heading'),
-                                style: TextStyles.h1Bold(size: 15, color: whiteColor),
+                      const Gap(12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              model?.carModel ?? carModelLabel(c.carModel),
+                              style: TextStyles.subtitleMedium(
+                                color: primaryTextColor,
+                                size: 15,
                               ),
-                              Builder(
-                                builder: (context) {
-                                  final typeLine = localizedEnAr(
-                                    context,
-                                    sched.maintenanceTypeName?.trim() ?? '',
-                                    sched.maintenanceTypeNameAr,
-                                  );
-                                  if (typeLine.isEmpty) return const SizedBox.shrink();
-                                  return Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Gap(6),
-                                      TextUtils(
-                                        text: typeLine,
-                                        style: TextStyles.bodyMedium(
-                                          color: primaryLightColor,
-                                          size: 14,
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                },
+                            ),
+                            if (subtitleParts.isNotEmpty) ...[
+                              const Gap(2),
+                              Text(
+                                subtitleParts.join('  ·  '),
+                                style: TextStyles.captionRegular(
+                                  color: greyDarkColor,
+                                  size: 12,
+                                ),
                               ),
-                              if (sched.approximatePrice != null &&
-                                  sched.approximatePrice! > 0) ...[
-                                const Gap(10),
-                                TextUtils(
-                                  text:
-                                      '${translate(context, 'maint_approx_price')}: ${sched.approximatePrice} ${translate(context, 'maint_egp')}',
-                                  style: TextStyles.subtitleMedium(
-                                    color: whiteColor,
-                                    size: 14,
-                                  ),
-                                ),
-                              ],
-                              if (sched.serviceItemsDetail.isNotEmpty) ...[
-                                const Gap(14),
-                                TextUtils(
-                                  text: translate(context, 'maint_items_included'),
-                                  style: TextStyles.subtitleMedium(
-                                    color: whiteColor,
-                                    size: 14,
-                                  ),
-                                ),
-                                const Gap(8),
-                                ...sched.serviceItemsDetail.map((item) {
-                                  final priceBit = item.price != null && item.price! > 0
-                                      ? ' — ${item.price} ${translate(context, 'maint_egp')}'
-                                      : '';
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 6),
-                                    child: Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        TextUtils(
-                                          text: '• ',
-                                          style: TextStyles.bodyMedium(
-                                            color: primaryLightColor,
-                                            size: 14,
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: TextUtils(
-                                            truncate: false,
-                                            text:
-                                                '${localizedEnAr(context, item.name, item.nameAr)}$priceBit',
-                                            style: TextStyles.bodyMedium(
-                                              color: whiteColor,
-                                              size: 13,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }),
-                              ],
                             ],
-                          );
-                        },
+                          ],
+                        ),
                       ),
                     ],
-                  ],
-                ],
+                  ),
+                ),
+              );
+            }),
+
+          // Step 2 — select maintenance type
+          if (selectedUserCarId.value != null) ...[
+            const Gap(24),
+            _StepHeader(
+              number: '2',
+              title: translate(context, 'maint_step_select_type'),
+            ),
+            const Gap(12),
+            if (types.isEmpty)
+              _InfoCard(
+                icon: Icons.build_outlined,
+                text: translate(context, 'maint_no_types'),
+              )
+            else
+              MaintenanceTypeDropdown(
+                types: types,
+                selectedTypeId: selectedTypeId.value,
+                onSelected: (id) => selectedTypeId.value = id,
               ),
+          ],
+
+          // Step 3 — results
+          if (bothSelected) ...[
+            const Gap(24),
+            _StepHeader(
+              number: '3',
+              title: translate(context, 'maint_schedule_heading'),
+            ),
+            const Gap(12),
+            if (loading.value)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(child: LoadingWidget()),
+              )
+            else if (schedules.isEmpty)
+              _InfoCard(
+                icon: Icons.search_off_outlined,
+                text: translate(context, 'maint_no_match'),
+              )
+            else
+              ...schedules.map(
+                (sched) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _ScheduleCard(sched: sched),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _StepHeader extends StatelessWidget {
+  final String number;
+  final String title;
+
+  const _StepHeader({required this.number, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 26,
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: primaryColor,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            number,
+            style: TextStyles.bodyMedium(color: whiteColor, size: 13),
+          ),
+        ),
+        const Gap(10),
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyles.h1Bold(color: primaryTextColor, size: 16),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SelectableCard extends StatelessWidget {
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _SelectableCard({
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? primaryColor.withOpacity(0.06) : whiteColor,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? primaryColor : greyLightColor,
+              width: selected ? 1.5 : 1,
             ),
           ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _InfoCard({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: whiteColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: greyLightColor),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: greyDarkColor, size: 22),
+          const Gap(12),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyles.bodyMedium(color: greyDarkColor, size: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScheduleCard extends StatelessWidget {
+  final MaintenanceScheduleData sched;
+
+  const _ScheduleCard({required this.sched});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPrice =
+        sched.approximatePrice != null && sched.approximatePrice! > 0;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: whiteColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: shadow1,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasPrice)
+            Row(
+              children: [
+                Icon(Icons.payments_outlined, color: greyDarkColor, size: 18),
+                const Gap(8),
+                Text(
+                  '${translate(context, 'maint_approx_price')}: ',
+                  style: TextStyles.bodyRegular(color: greyDarkColor, size: 13),
+                ),
+                Text(
+                  '${sched.approximatePrice} ${translate(context, 'maint_egp')}',
+                  style: TextStyles.subtitleMedium(
+                    color: primaryTextColor,
+                    size: 14,
+                  ),
+                ),
+              ],
+            ),
+          if (sched.serviceItemsDetail.isNotEmpty) ...[
+            const Gap(14),
+            const Divider(height: 1, color: greyLightColor),
+            const Gap(12),
+            Text(
+              translate(context, 'maint_items_included'),
+              style: TextStyles.subtitleMedium(
+                color: primaryTextColor,
+                size: 14,
+              ),
+            ),
+            const Gap(10),
+            ...sched.serviceItemsDetail.map((item) {
+              final priceBit = item.price != null && item.price! > 0
+                  ? ' — ${item.price} ${translate(context, 'maint_egp')}'
+                  : '';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: primaryColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    const Gap(10),
+                    Expanded(
+                      child: Text(
+                        '${localizedEnAr(context, item.name, item.nameAr)}$priceBit',
+                        style: TextStyles.bodyMedium(
+                          color: primaryTextColor,
+                          size: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
         ],
       ),
     );

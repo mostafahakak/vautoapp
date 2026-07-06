@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -20,6 +22,7 @@ import 'package:volvo/ui/custom_app_bar/custom_app_bar.dart';
 import 'package:volvo/ui/screens/profile_screen/my_cars_screen/my_car_screen.dart';
 import 'package:volvo/ui/screens/profile_screen/my_service_bookings_screen.dart';
 import 'package:volvo/ui/utils/locale_text.dart';
+import 'package:volvo/ui/widgets/maintenance_type_dropdown.dart';
 
 bool _timingRowHasAvailability(TimingData t) {
   if (t.slots.isNotEmpty) {
@@ -33,6 +36,33 @@ int _firstBookableSlotIndex(TimingData t) {
   if (fromSlots.isNotEmpty) return fromSlots.first;
   if (t.slots.isEmpty && t.available) return 0;
   return 0;
+}
+
+bool isRegularMaintenanceCategory(ServiceCategoryData? category) {
+  if (category == null) return false;
+  final name = category.name.trim().toLowerCase();
+  final nameAr = category.nameAr.trim();
+  if (name.contains('regular maintenance')) return true;
+  if (nameAr.contains('صيانة دورية') || category.name.contains('صيانة دورية')) {
+    return true;
+  }
+  return false;
+}
+
+ServiceData? serviceForMaintenanceSchedule(
+  MaintenanceScheduleData schedule,
+  List<ServiceData> services,
+) {
+  for (final s in services) {
+    if (s.sourceMaintenanceId == schedule.id) return s;
+  }
+  final typeName = (schedule.maintenanceTypeName ?? '').trim().toLowerCase();
+  if (typeName.isNotEmpty) {
+    for (final s in services) {
+      if (s.name.trim().toLowerCase() == typeName) return s;
+    }
+  }
+  return null;
 }
 
 class BookServiceScreen extends HookWidget {
@@ -75,9 +105,17 @@ class BookServiceScreen extends HookWidget {
         userCars.where((c) => c.isVerified).toList(growable: false);
     final carModels = useSelector<List<CarModelData>>((s) => s.volvoData.carModels);
     final times = useSelector<List<TimingData>>((s) => s.volvoData.availableTimes);
+    final maintenanceTypes =
+        useSelector<List<MaintenanceScheduleTypeData>>(
+            (s) => s.volvoData.maintenanceScheduleTypes);
+    final maintenanceSchedules =
+        useSelector<List<MaintenanceScheduleData>>(
+            (s) => s.volvoData.maintenanceSchedules);
 
     final selectedServiceIds = useState<Set<int>>({});
     final userCarId = useState<int?>(null);
+    final selectedMaintTypeId = useState<int?>(null);
+    final maintScheduleLoading = useState(false);
     /// Service category filter (`null` only while categories are not loaded yet).
     final categoryId = useState<int?>(null);
     final branchId = useState<int?>(null);
@@ -91,6 +129,7 @@ class BookServiceScreen extends HookWidget {
       dispatch(FetchUserCarsAction());
       dispatch(FetchBookingBranchesAction());
       dispatch(FetchServiceCategoriesAction());
+      dispatch(FetchMaintenanceScheduleTypesAction());
       return null;
     }, const []);
 
@@ -123,6 +162,33 @@ class BookServiceScreen extends HookWidget {
     }
 
     useEffect(() {
+      if (categories.isEmpty) return null;
+      final cur = categoryId.value;
+      final ids = categories.map((c) => c.id).toSet();
+      if (cur == null || !ids.contains(cur)) {
+        categoryId.value = categories.first.id;
+      }
+      return null;
+    }, [categories]);
+
+    ServiceCategoryData? selectedCategory;
+    for (final c in categories) {
+      if (c.id == categoryId.value) {
+        selectedCategory = c;
+        break;
+      }
+    }
+    final regularMaintenance = isRegularMaintenanceCategory(selectedCategory);
+
+    final bookingServices = _servicesForFilters(
+      services,
+      branchId: branchId.value,
+      categoryId: categoryId.value,
+      carModelId: selectedCarModelId,
+    );
+
+    useEffect(() {
+      if (regularMaintenance && selectedMaintTypeId.value != null) return null;
       final bid = branchId.value;
       if (services.isEmpty) return null;
       final allowed = _servicesForFilters(
@@ -134,17 +200,70 @@ class BookServiceScreen extends HookWidget {
       selectedServiceIds.value =
           Set<int>.from(selectedServiceIds.value.where(allowed.contains));
       return null;
-    }, [branchId.value, categoryId.value, selectedCarModelId, services]);
+    }, [branchId.value, categoryId.value, selectedCarModelId, services, regularMaintenance, selectedMaintTypeId.value]);
 
     useEffect(() {
-      if (categories.isEmpty) return null;
-      final cur = categoryId.value;
-      final ids = categories.map((c) => c.id).toSet();
-      if (cur == null || !ids.contains(cur)) {
-        categoryId.value = categories.first.id;
+      if (!regularMaintenance) {
+        selectedMaintTypeId.value = null;
+        dispatch(ClearMaintenanceSchedulesAction());
+        return null;
+      }
+      selectedMaintTypeId.value = null;
+      selectedServiceIds.value = {};
+      dispatch(ClearMaintenanceSchedulesAction());
+      return null;
+    }, [categoryId.value, regularMaintenance]);
+
+    useEffect(() {
+      userCarId.value;
+      if (regularMaintenance) {
+        selectedMaintTypeId.value = null;
+        selectedServiceIds.value = {};
+        dispatch(ClearMaintenanceSchedulesAction());
       }
       return null;
-    }, [categories]);
+    }, [userCarId.value, regularMaintenance]);
+
+    useEffect(() {
+      final tid = selectedMaintTypeId.value;
+      final carModel = selectedCarModelId;
+      if (!regularMaintenance || tid == null || carModel == null) {
+        return null;
+      }
+      var cancelled = false;
+      maintScheduleLoading.value = true;
+      unawaited(Future(() async {
+        try {
+          await dispatch(FetchMaintenanceScheduleAction(
+            carModelId: carModel,
+            maintenanceTypeId: tid,
+          ));
+        } finally {
+          if (!cancelled) maintScheduleLoading.value = false;
+        }
+      }));
+      return () {
+        cancelled = true;
+      };
+    }, [regularMaintenance, selectedMaintTypeId.value, selectedCarModelId]);
+
+    useEffect(() {
+      if (!regularMaintenance || maintenanceSchedules.isEmpty) return null;
+      final ids = <int>{};
+      for (final sched in maintenanceSchedules) {
+        final svc = serviceForMaintenanceSchedule(sched, bookingServices);
+        if (svc != null) ids.add(svc.id);
+      }
+      if (ids.isNotEmpty) {
+        selectedServiceIds.value = ids;
+      }
+      return null;
+    }, [
+      regularMaintenance,
+      maintenanceSchedules.length,
+      bookingServices.length,
+      selectedMaintTypeId.value,
+    ]);
 
     final timesLoading = useState(false);
 
@@ -190,13 +309,6 @@ class BookServiceScreen extends HookWidget {
       );
     }
 
-    final bookingServices = _servicesForFilters(
-      services,
-      branchId: branchId.value,
-      categoryId: categoryId.value,
-      carModelId: selectedCarModelId,
-    );
-
     Future<void> submit() async {
       final bid = branchId.value;
       final cid = userCarId.value;
@@ -208,7 +320,8 @@ class BookServiceScreen extends HookWidget {
           d == null ||
           tid == null ||
           sid == null ||
-          selectedServiceIds.value.isEmpty) {
+          selectedServiceIds.value.isEmpty ||
+          (regularMaintenance && selectedMaintTypeId.value == null)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(translate(context, 'book_complete_fields'))),
@@ -225,11 +338,22 @@ class BookServiceScreen extends HookWidget {
             break;
           }
         }
-        if (svc == null || svc.items.isEmpty) continue;
-        final ids = svc.items.map((e) => e.id).toList()..sort();
+        if (svc == null) continue;
+        var itemIds = svc.items.map((e) => e.id).toList();
+        if (itemIds.isEmpty && regularMaintenance) {
+          for (final sched in maintenanceSchedules) {
+            final matched = serviceForMaintenanceSchedule(sched, bookingServices);
+            if (matched?.id == serviceId) {
+              itemIds = sched.serviceItemsDetail.map((e) => e.id).toList();
+              break;
+            }
+          }
+        }
+        if (itemIds.isEmpty) continue;
+        itemIds.sort();
         itemSelections.add({
           'service_id': serviceId,
-          'item_ids': ids,
+          'item_ids': itemIds,
         });
       }
 
@@ -628,169 +752,251 @@ class BookServiceScreen extends HookWidget {
                         (c) => ChoiceChip(
                           label: Text(localizedEnAr(context, c.name, c.nameAr)),
                           selected: categoryId.value == c.id,
-                          onSelected: (_) => categoryId.value = c.id,
+                          onSelected: (_) {
+                            categoryId.value = c.id;
+                            selectedMaintTypeId.value = null;
+                            selectedServiceIds.value = {};
+                          },
                         ),
                       )
                       .toList(),
                 ),
               const Gap(16),
-              TextUtils(
-                  text: translate(context, 'book_service_type'),
-                  style: TextStyles.h1Bold(size: 16)),
-              const Gap(8),
-              if (branchId.value == null)
+              if (regularMaintenance) ...[
                 TextUtils(
-                  text: translate(context, 'book_choose_branch_services'),
-                  style: TextStyles.captionMedium(),
-                )
-              else if (bookingServices.isEmpty)
-                TextUtils(
-                  text: translate(context, 'book_no_services_for_filters'),
-                  style: TextStyles.captionMedium(),
-                )
-              else ...[
-                Text(
-                  translate(context, 'book_service_price_indicative'),
-                  style: TextStyles.caption(size: 12, color: secondryColor),
+                  text: translate(context, 'maint_step_select_type'),
+                  style: TextStyles.h1Bold(size: 16),
                 ),
                 const Gap(8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: bookingServices.map((s) {
-                    final sel = selectedServiceIds.value.contains(s.id);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: sel ? primaryColor : greyLightColor,
-                            width: sel ? 1.5 : 1,
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Checkbox(
-                              value: sel,
-                              onChanged: (on) {
-                                final next = Set<int>.from(selectedServiceIds.value);
-                                if (on == true) {
-                                  next.add(s.id);
-                                } else {
-                                  next.remove(s.id);
-                                }
-                                selectedServiceIds.value = next;
-                              },
+                if (userCarId.value == null)
+                  TextUtils(
+                    text: translate(context, 'book_choose_vehicle'),
+                    style: TextStyles.captionMedium(),
+                  )
+                else if (maintenanceTypes.isEmpty)
+                  TextUtils(
+                    text: translate(context, 'maint_no_types'),
+                    style: TextStyles.captionMedium(),
+                  )
+                else
+                  MaintenanceTypeDropdown(
+                    types: maintenanceTypes,
+                    selectedTypeId: selectedMaintTypeId.value,
+                    onSelected: (id) => selectedMaintTypeId.value = id,
+                  ),
+                if (userCarId.value != null &&
+                    selectedMaintTypeId.value != null) ...[
+                  const Gap(16),
+                  TextUtils(
+                    text: translate(context, 'maint_schedule_heading'),
+                    style: TextStyles.h1Bold(size: 16),
+                  ),
+                  const Gap(8),
+                  if (maintScheduleLoading.value)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: LoadingWidget()),
+                    )
+                  else if (maintenanceSchedules.isEmpty)
+                    TextUtils(
+                      text: translate(context, 'maint_no_match'),
+                      style: TextStyles.captionMedium(),
+                    )
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: maintenanceSchedules
+                          .map(
+                            (sched) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _BookMaintScheduleCard(sched: sched),
                             ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  TextUtils(
-                                    text: localizedEnAr(context, s.name, s.nameAr),
-                                    style: TextStyles.subtitleMedium(),
-                                  ),
-                                  if (s.price > 0) ...[
-                                    const Gap(4),
+                          )
+                          .toList(),
+                    ),
+                  const Gap(12),
+                  Text(
+                    translate(context, 'book_request_note'),
+                    style: TextStyles.caption(size: 12, color: secondryColor),
+                  ),
+                  const Gap(4),
+                  TextField(
+                    controller: noteController,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      hintText: translate(context, 'book_request_note_hint'),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.all(12),
+                    ),
+                  ),
+                ],
+              ] else ...[
+                TextUtils(
+                    text: translate(context, 'book_service_type'),
+                    style: TextStyles.h1Bold(size: 16)),
+                const Gap(8),
+                if (branchId.value == null)
+                  TextUtils(
+                    text: translate(context, 'book_choose_branch_services'),
+                    style: TextStyles.captionMedium(),
+                  )
+                else if (bookingServices.isEmpty)
+                  TextUtils(
+                    text: translate(context, 'book_no_services_for_filters'),
+                    style: TextStyles.captionMedium(),
+                  )
+                else ...[
+                  Text(
+                    translate(context, 'book_service_price_indicative'),
+                    style: TextStyles.caption(size: 12, color: secondryColor),
+                  ),
+                  const Gap(8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: bookingServices.map((s) {
+                      final sel = selectedServiceIds.value.contains(s.id);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: sel ? primaryColor : greyLightColor,
+                              width: sel ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Checkbox(
+                                value: sel,
+                                onChanged: (on) {
+                                  final next =
+                                      Set<int>.from(selectedServiceIds.value);
+                                  if (on == true) {
+                                    next.add(s.id);
+                                  } else {
+                                    next.remove(s.id);
+                                  }
+                                  selectedServiceIds.value = next;
+                                },
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
                                     TextUtils(
-                                      text:
-                                          '${translate(context, 'book_periodic_estimate_prefix')} ${s.price} ${translate(context, 'currency_egp_short')}',
-                                      style: TextStyles.caption(
-                                        size: 11,
-                                        color: secondryColor,
-                                      ),
+                                      text: localizedEnAr(
+                                          context, s.name, s.nameAr),
+                                      style: TextStyles.subtitleMedium(),
                                     ),
-                                  ],
-                                  if (sel && s.items.isNotEmpty) ...[
-                                    const Gap(8),
-                                    Text(
-                                      translate(context, 'book_line_items_heading'),
-                                      style: TextStyles.caption(
-                                        size: 12,
-                                        color: secondryColor,
+                                    if (s.price > 0) ...[
+                                      const Gap(4),
+                                      TextUtils(
+                                        text:
+                                            '${translate(context, 'book_periodic_estimate_prefix')} ${s.price} ${translate(context, 'currency_egp_short')}',
+                                        style: TextStyles.caption(
+                                          size: 11,
+                                          color: secondryColor,
+                                        ),
                                       ),
-                                    ),
-                                    const Gap(6),
-                                    ...s.items.map((it) {
-                                      final p = it.price;
-                                      final hasPrice = p != null && p > 0;
-                                      return Padding(
-                                        padding: const EdgeInsets.only(bottom: 6),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            TextUtils(
-                                              text: localizedEnAr(
-                                                  context, it.name, it.nameAr),
-                                              style: TextStyles.captionMedium(
-                                                size: 12,
-                                              ),
-                                            ),
-                                            if (it.description.isNotEmpty) ...[
-                                              const Gap(2),
+                                    ],
+                                    if (sel && s.items.isNotEmpty) ...[
+                                      const Gap(8),
+                                      Text(
+                                        translate(
+                                            context, 'book_line_items_heading'),
+                                        style: TextStyles.caption(
+                                          size: 12,
+                                          color: secondryColor,
+                                        ),
+                                      ),
+                                      const Gap(6),
+                                      ...s.items.map((it) {
+                                        final p = it.price;
+                                        final hasPrice = p != null && p > 0;
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 6),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
                                               TextUtils(
-                                                text: it.description,
-                                                style: TextStyles.caption(
-                                                  size: 10,
-                                                  color: secondryColor,
+                                                text: localizedEnAr(context,
+                                                    it.name, it.nameAr),
+                                                style: TextStyles.captionMedium(
+                                                  size: 12,
+                                                ),
+                                              ),
+                                              if (it.description.isNotEmpty) ...[
+                                                const Gap(2),
+                                                TextUtils(
+                                                  text: it.description,
+                                                  style: TextStyles.caption(
+                                                    size: 10,
+                                                    color: secondryColor,
+                                                  ),
+                                                ),
+                                              ],
+                                              const Gap(4),
+                                              Text.rich(
+                                                TextSpan(
+                                                  style: TextStyles.caption(
+                                                    size: 10,
+                                                    color: secondryColor,
+                                                  ),
+                                                  children: [
+                                                    TextSpan(
+                                                      text: hasPrice
+                                                          ? '$p ${translate(context, 'currency_egp_short')}'
+                                                          : '—',
+                                                    ),
+                                                    TextSpan(
+                                                      text:
+                                                          ' · ${translate(context, 'book_item_price_final_note')}',
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ],
-                                            const Gap(4),
-                                            Text.rich(
-                                              TextSpan(
-                                                style: TextStyles.caption(
-                                                  size: 10,
-                                                  color: secondryColor,
-                                                ),
-                                                children: [
-                                                  TextSpan(
-                                                    text: hasPrice
-                                                        ? '$p ${translate(context, 'currency_egp_short')}'
-                                                        : '—',
-                                                  ),
-                                                  TextSpan(
-                                                    text:
-                                                        ' · ${translate(context, 'book_item_price_final_note')}',
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }),
+                                          ),
+                                        );
+                                      }),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const Gap(12),
-                Text(
-                  translate(context, 'book_request_note'),
-                  style: TextStyles.caption(size: 12, color: secondryColor),
-                ),
-                const Gap(4),
-                TextField(
-                  controller: noteController,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    hintText: translate(context, 'book_request_note_hint'),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    contentPadding: const EdgeInsets.all(12),
+                      );
+                    }).toList(),
                   ),
-                ),
+                  const Gap(12),
+                  Text(
+                    translate(context, 'book_request_note'),
+                    style: TextStyles.caption(size: 12, color: secondryColor),
+                  ),
+                  const Gap(4),
+                  TextField(
+                    controller: noteController,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      hintText: translate(context, 'book_request_note_hint'),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.all(12),
+                    ),
+                  ),
+                ],
               ],
               const Gap(16),
               TextUtils(
@@ -1132,6 +1338,98 @@ class _BookServiceSelectCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _BookMaintScheduleCard extends StatelessWidget {
+  final MaintenanceScheduleData sched;
+
+  const _BookMaintScheduleCard({required this.sched});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPrice =
+        sched.approximatePrice != null && sched.approximatePrice! > 0;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: whiteColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: shadow1,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasPrice)
+            Row(
+              children: [
+                Icon(Icons.payments_outlined, color: greyDarkColor, size: 18),
+                const Gap(8),
+                Text(
+                  '${translate(context, 'maint_approx_price')}: ',
+                  style: TextStyles.bodyRegular(color: greyDarkColor, size: 13),
+                ),
+                Text(
+                  '${sched.approximatePrice} ${translate(context, 'maint_egp')}',
+                  style: TextStyles.subtitleMedium(
+                    color: primaryTextColor,
+                    size: 14,
+                  ),
+                ),
+              ],
+            ),
+          if (sched.serviceItemsDetail.isNotEmpty) ...[
+            const Gap(14),
+            const Divider(height: 1, color: greyLightColor),
+            const Gap(12),
+            Text(
+              translate(context, 'maint_items_included'),
+              style: TextStyles.subtitleMedium(
+                color: primaryTextColor,
+                size: 14,
+              ),
+            ),
+            const Gap(10),
+            ...sched.serviceItemsDetail.map((item) {
+              final priceBit = item.price != null && item.price! > 0
+                  ? ' — ${item.price} ${translate(context, 'maint_egp')}'
+                  : '';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: primaryColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    const Gap(10),
+                    Expanded(
+                      child: Text(
+                        '${localizedEnAr(context, item.name, item.nameAr)}$priceBit',
+                        style: TextStyles.bodyMedium(
+                          color: primaryTextColor,
+                          size: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ],
       ),
     );
   }

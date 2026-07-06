@@ -28,6 +28,10 @@ class HomeDrawerWidget extends HookWidget {
     final dispatch = useDispatch();
     final isGuest = useIsGuest();
     final accountVerified = useIsAccountVerified();
+    final whatsapp = useSelector<String>((s) => s.volvoData.whatsappE164);
+    final whatsappNumber = whatsapp.trim().isNotEmpty
+        ? whatsapp.trim()
+        : kVolvoWhatsAppFallbackE164;
 
     return Container(
       width: 80.w,
@@ -44,7 +48,8 @@ class HomeDrawerWidget extends HookWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Gap(80),
-                _listTileWidget(Assets.profileCircle, translate(context, 'My_Profile'), () {
+                _listTileWidget(
+                    Assets.profileCircle, translate(context, 'My_Profile'), () {
                   Navigator.pop(context);
                   UI.push(context, const ProfileScreen());
                 }, context),
@@ -59,35 +64,37 @@ class HomeDrawerWidget extends HookWidget {
                     context,
                   ),
                 if (!isGuest && accountVerified)
-                  _listTileWidget(
-                      Assets.specialOffers,
-                      translate(context, 'Loyalty_program_menu'),
-                      () {
+                  _listTileWidget(Assets.specialOffers,
+                      translate(context, 'Loyalty_program_menu'), () {
                     Navigator.pop(context);
                     UI.push(context, const LoyaltyProgramScreen());
                   }, context),
-                _listTileWidget(
-                    Assets.feedback, translate(context, 'Feedback_menu'), () {}, context),
-                _listTileWidget(Assets.findUs, translate(context, 'Find_Us'), () {
+                _listTileWidget(Assets.feedback,
+                    translate(context, 'Feedback_menu'), () {}, context),
+                _listTileWidget(Assets.findUs, translate(context, 'Find_Us'),
+                    () {
                   Navigator.pop(context);
                   UI.push(context, const FindUsBranchesScreen());
                 }, context),
-                _listTileWidget(Assets.contactUs, translate(context, 'Contact_Us'), () async {
+                _listTileWidget(
+                    Assets.contactUs, translate(context, 'Contact_Us'),
+                    () async {
                   Navigator.pop(context);
                   await openVolvoWhatsApp(
+                    phoneE164: whatsappNumber,
                     message: 'Hello, I would like to contact Volvo.',
                   );
                 }, context),
-                _listTileWidget(
-                    Assets.aboutUs, translate(context, 'About_Us_menu'), () {}, context),
+                _listTileWidget(Assets.aboutUs,
+                    translate(context, 'About_Us_menu'), () {}, context),
                 _listTileWidget(Assets.ourServices,
                     translate(context, 'Our_Services_menu'), () {}, context),
               ],
             ),
             Column(
               children: [
-                _listTileWidget(Assets.translate, translate(context, 'Language'),
-                    () {
+                _listTileWidget(
+                    Assets.translate, translate(context, 'Language'), () {
                   Navigator.pop(context);
                   showDialog<void>(
                     context: context,
@@ -122,7 +129,8 @@ class HomeDrawerWidget extends HookWidget {
                     ),
                   );
                 }, context),
-                _listTileWidget(Assets.logout, translate(context, 'Logout'), () {
+                _listTileWidget(Assets.logout, translate(context, 'Logout'),
+                    () {
                   dispatch(LogoutAction());
                   UI.pushReplaceAll(context, const LoginScreen());
                 }, context),

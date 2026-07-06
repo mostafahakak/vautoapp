@@ -21,6 +21,23 @@ int? _jsonIntOrNullField(dynamic v) {
   return int.tryParse(v.toString());
 }
 
+class WinchContactData {
+  final String name;
+  final String phoneE164;
+
+  const WinchContactData({
+    this.name = '',
+    this.phoneE164 = '',
+  });
+
+  factory WinchContactData.fromJson(Map<String, dynamic> json) {
+    return WinchContactData(
+      name: json['name']?.toString().trim() ?? '',
+      phoneE164: (json['phone_e164'] ?? json['phone'])?.toString().trim() ?? '',
+    );
+  }
+}
+
 class ServiceCategoryData {
   final int id;
   final String name;
@@ -84,6 +101,7 @@ class ServiceData {
   final String nameAr;
   final String? icons;
   final int points;
+
   /// When set, this service is only bookable at this branch id (e.g. سمكرة و دهان — Katameya).
   final int? onlyAtBranchId;
   final String lineItemsAr;
@@ -96,6 +114,7 @@ class ServiceData {
   final String descriptionAr;
   final List<ServiceItemData> items;
   final List<CarModelData> compatibleWith;
+  final int? sourceMaintenanceId;
 
   ServiceData({
     required this.id,
@@ -117,6 +136,7 @@ class ServiceData {
     this.descriptionAr = '',
     this.items = const [],
     this.compatibleWith = const [],
+    this.sourceMaintenanceId,
   });
 
   factory ServiceData.fromJson(Map<String, dynamic> json) {
@@ -162,6 +182,7 @@ class ServiceData {
       descriptionAr: json['description_ar']?.toString() ?? '',
       items: items,
       compatibleWith: compat,
+      sourceMaintenanceId: _jsonIntOrNullField(json['source_maintenance']),
     );
   }
 }
@@ -213,7 +234,8 @@ class BranchSlotData {
   final int slotNumber;
   final int branch;
 
-  BranchSlotData({required this.id, required this.slotNumber, required this.branch});
+  BranchSlotData(
+      {required this.id, required this.slotNumber, required this.branch});
 
   factory BranchSlotData.fromJson(Map<String, dynamic> json) {
     return BranchSlotData(
@@ -260,7 +282,8 @@ class TimingData {
       for (final e in raw) {
         if (e is Map) {
           try {
-            slotList.add(BookingSlotInfo.fromJson(Map<String, dynamic>.from(e)));
+            slotList
+                .add(BookingSlotInfo.fromJson(Map<String, dynamic>.from(e)));
           } catch (_) {}
         }
       }
@@ -404,8 +427,9 @@ class UsedCarData {
       carModel: json['car_model'] ?? 0,
       branch: json['branch'] ?? 0,
       images: (json['images'] as List?)
-          ?.map((e) => UsedCarImageData.fromJson(e))
-          .toList() ?? [],
+              ?.map((e) => UsedCarImageData.fromJson(e))
+              .toList() ??
+          [],
     );
   }
 }
@@ -429,7 +453,8 @@ class ServiceBookingLineData {
   final String name;
   final String nameAr;
 
-  ServiceBookingLineData({required this.id, required this.name, this.nameAr = ''});
+  ServiceBookingLineData(
+      {required this.id, required this.name, this.nameAr = ''});
 
   factory ServiceBookingLineData.fromJson(Map<String, dynamic> json) {
     return ServiceBookingLineData(
@@ -473,7 +498,8 @@ class ServiceBookingData {
     if (raw is List) {
       for (final e in raw) {
         if (e is Map) {
-          lines.add(ServiceBookingLineData.fromJson(Map<String, dynamic>.from(e)));
+          lines.add(
+              ServiceBookingLineData.fromJson(Map<String, dynamic>.from(e)));
         }
       }
     }
@@ -483,7 +509,9 @@ class ServiceBookingData {
       timeDisplay: json['time_display']?.toString() ?? '',
       branchName: json['branch_name']?.toString() ?? '',
       workflowStatus: json['workflow_status']?.toString() ?? '',
-      slotIndex: json['slot_index'] is int ? json['slot_index'] as int : int.tryParse('${json['slot_index']}') ?? 0,
+      slotIndex: json['slot_index'] is int
+          ? json['slot_index'] as int
+          : int.tryParse('${json['slot_index']}') ?? 0,
       customerNote: json['customer_note']?.toString(),
       services: lines,
       carModel: json['car_model']?.toString() ?? '',
@@ -514,8 +542,9 @@ class HistoryData {
     return HistoryData(
       id: json['id'] ?? 0,
       service: (json['service'] as List?)
-          ?.map((e) => ServiceData.fromJson(e))
-          .toList() ?? [],
+              ?.map((e) => ServiceData.fromJson(e))
+              .toList() ??
+          [],
       price: json['price'] ?? 0,
       date: json['date'] ?? '',
       file: json['file'],
@@ -560,7 +589,11 @@ class TechnicalAssistantData {
   final String? answer;
   final bool read;
 
-  TechnicalAssistantData({required this.id, required this.question, this.answer, required this.read});
+  TechnicalAssistantData(
+      {required this.id,
+      required this.question,
+      this.answer,
+      required this.read});
 
   factory TechnicalAssistantData.fromJson(Map<String, dynamic> json) {
     return TechnicalAssistantData(
@@ -590,7 +623,9 @@ class MaintenanceScheduleTypeData {
       id: json['id'] ?? 0,
       name: json['name']?.toString() ?? '',
       nameAr: json['name_ar']?.toString() ?? '',
-      sortOrder: json['sort_order'] is int ? json['sort_order'] as int : int.tryParse('${json['sort_order'] ?? 0}') ?? 0,
+      sortOrder: json['sort_order'] is int
+          ? json['sort_order'] as int
+          : int.tryParse('${json['sort_order'] ?? 0}') ?? 0,
     );
   }
 }
@@ -613,7 +648,9 @@ class MaintenanceLineItem {
       id: json['id'] ?? 0,
       name: json['name']?.toString() ?? '',
       nameAr: json['name_ar']?.toString() ?? '',
-      price: json['price'] is int ? json['price'] as int : int.tryParse('${json['price']}'),
+      price: json['price'] is int
+          ? json['price'] as int
+          : int.tryParse('${json['price']}'),
     );
   }
 }
@@ -667,7 +704,8 @@ class MaintenanceScheduleData {
       for (final e in rawSi) {
         if (e is Map) {
           try {
-            items.add(MaintenanceLineItem.fromJson(Map<String, dynamic>.from(e)));
+            items.add(
+                MaintenanceLineItem.fromJson(Map<String, dynamic>.from(e)));
           } catch (_) {}
         }
       }

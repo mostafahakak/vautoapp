@@ -21,6 +21,7 @@ class CarModelData {
   final int? yearTo;
   final String? modelType;
   final String? details;
+  final int sortOrder;
 
   CarModelData({
     required this.id,
@@ -30,6 +31,7 @@ class CarModelData {
     this.yearTo,
     this.modelType,
     this.details,
+    this.sortOrder = 0,
   });
 
   factory CarModelData.fromJson(Map<String, dynamic> json) {
@@ -41,6 +43,7 @@ class CarModelData {
       yearTo: _jsonIntNullable(json['year_to']),
       modelType: json['model_type']?.toString(),
       details: json['details']?.toString(),
+      sortOrder: _jsonInt(json['sort_order']),
     );
   }
 }

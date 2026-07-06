@@ -6,6 +6,7 @@ class VolvoDataState {
   final List<CarModelData> carModels;
   final List<UserCarData> userCars;
   final List<BranchData> branches;
+
   /// Branches allowed for “Book a service” (Katameya / October filter from API).
   final List<BranchData> bookingBranches;
   final List<ServiceData> services;
@@ -24,6 +25,9 @@ class VolvoDataState {
   final List<AboutUsData> aboutUs;
   final List<UserNotificationData> notifications;
   final List<HomeBannerData> homeBanners;
+  final String whatsappE164;
+  final String techHotlineE164;
+  final List<WinchContactData> winchContacts;
   final bool isLoading;
 
   const VolvoDataState({
@@ -47,6 +51,9 @@ class VolvoDataState {
     this.aboutUs = const [],
     this.notifications = const [],
     this.homeBanners = const [],
+    this.whatsappE164 = '',
+    this.techHotlineE164 = '',
+    this.winchContacts = const [],
     this.isLoading = false,
   });
 
@@ -71,6 +78,9 @@ class VolvoDataState {
     List<AboutUsData>? aboutUs,
     List<UserNotificationData>? notifications,
     List<HomeBannerData>? homeBanners,
+    String? whatsappE164,
+    String? techHotlineE164,
+    List<WinchContactData>? winchContacts,
     bool? isLoading,
   }) {
     return VolvoDataState(
@@ -90,10 +100,14 @@ class VolvoDataState {
       technicalAssistants: technicalAssistants ?? this.technicalAssistants,
       availableTimes: availableTimes ?? this.availableTimes,
       maintenanceSchedules: maintenanceSchedules ?? this.maintenanceSchedules,
-      maintenanceScheduleTypes: maintenanceScheduleTypes ?? this.maintenanceScheduleTypes,
+      maintenanceScheduleTypes:
+          maintenanceScheduleTypes ?? this.maintenanceScheduleTypes,
       aboutUs: aboutUs ?? this.aboutUs,
       notifications: notifications ?? this.notifications,
       homeBanners: homeBanners ?? this.homeBanners,
+      whatsappE164: whatsappE164 ?? this.whatsappE164,
+      techHotlineE164: techHotlineE164 ?? this.techHotlineE164,
+      winchContacts: winchContacts ?? this.winchContacts,
       isLoading: isLoading ?? this.isLoading,
     );
   }
