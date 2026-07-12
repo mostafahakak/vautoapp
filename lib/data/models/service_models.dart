@@ -31,8 +31,9 @@ class WinchContactData {
   });
 
   factory WinchContactData.fromJson(Map<String, dynamic> json) {
+    final area = (json['area'] ?? json['name'])?.toString().trim() ?? '';
     return WinchContactData(
-      name: json['name']?.toString().trim() ?? '',
+      name: area,
       phoneE164: (json['phone_e164'] ?? json['phone'])?.toString().trim() ?? '',
     );
   }

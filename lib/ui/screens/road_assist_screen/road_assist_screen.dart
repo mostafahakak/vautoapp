@@ -11,7 +11,7 @@ import 'package:volvo/ui/config/text_utils.dart';
 import 'package:volvo/ui/custom_app_bar/custom_app_bar.dart';
 import 'package:volvo/ui/utils/volvo_contact.dart';
 
-/// Third-party winch numbers only — Volvo does not provide this service.
+/// Third-party tow truck numbers only — Volvo does not provide this service.
 class RoadAssistScreen extends HookWidget {
   const RoadAssistScreen({super.key});
 
@@ -62,16 +62,10 @@ class RoadAssistScreen extends HookWidget {
             ...rows.asMap().entries.map((entry) {
               final i = entry.key;
               final row = entry.value;
-              final fallbackName = i == 0
-                  ? translate(context, 'road_assist_line_1')
-                  : i == 1
-                      ? translate(context, 'road_assist_line_2')
-                      : '${translate(context, 'road_assist_winch_title')} ${i + 1}';
-              final name =
-                  row.name.trim().isNotEmpty ? row.name.trim() : fallbackName;
+              final area = row.name.trim();
               return Padding(
                 padding: EdgeInsets.only(bottom: i == rows.length - 1 ? 0 : 12),
-                child: _phoneCard(context, name, row.phoneE164),
+                child: _phoneCard(context, area, row.phoneE164),
               );
             }),
           ],
@@ -80,7 +74,7 @@ class RoadAssistScreen extends HookWidget {
     );
   }
 
-  Widget _phoneCard(BuildContext context, String label, String e164) {
+  Widget _phoneCard(BuildContext context, String area, String e164) {
     final phoneDisplay = formatPhoneDisplay(e164);
     return Material(
       color: whiteColor,
@@ -95,13 +89,21 @@ class RoadAssistScreen extends HookWidget {
           padding: const EdgeInsets.all(20),
           child: Row(
             children: [
-              Icon(Icons.phone_in_talk, color: primaryColor, size: 28),
+              Icon(Icons.local_shipping_outlined, color: primaryColor, size: 28),
               const Gap(16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    TextUtils(text: label, style: TextStyles.subtitleMedium()),
+                    if (area.isNotEmpty) ...[
+                      TextUtils(
+                        text: translate(context, 'road_assist_area_label'),
+                        style: TextStyles.caption(size: 12, color: secondryColor),
+                      ),
+                      const Gap(2),
+                      TextUtils(text: area, style: TextStyles.subtitleMedium()),
+                      const Gap(6),
+                    ],
                     TextUtils(
                       text: phoneDisplay,
                       style: TextStyles.h1Bold(size: 16),

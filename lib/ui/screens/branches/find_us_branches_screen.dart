@@ -31,6 +31,29 @@ double? _parseCoordLoose(String? raw) {
   return double.tryParse(s.replaceAll(RegExp(r'\s'), ''));
 }
 
+bool _pairIsValid(double? lat, double? lng) {
+  if (lat == null || lng == null) return false;
+  if (lat.abs() > 90 || lng.abs() > 180) return false;
+  if (lat.abs() < 0.0001 && lng.abs() < 0.0001) return false;
+  return true;
+}
+
+class _BranchPin {
+  const _BranchPin({required this.branch, required this.point});
+
+  final BranchData branch;
+  final LatLng point;
+}
+
+List<_BranchPin> _branchPins(List<BranchData> branches) {
+  final out = <_BranchPin>[];
+  for (final b in branches) {
+    final ll = _branchLatLng(b);
+    if (ll != null) out.add(_BranchPin(branch: b, point: ll));
+  }
+  return out;
+}
+
 /// Extracts lat/lng from common Google Maps URLs when dashboard fields are empty.
 LatLng? _latLngFromMapsUrl(String? url) {
   if (url == null || url.trim().isEmpty) return null;
@@ -40,9 +63,8 @@ LatLng? _latLngFromMapsUrl(String? url) {
   LatLng? parsePair(String a, String b) {
     final lat = _parseCoordLoose(a);
     final lng = _parseCoordLoose(b);
-    if (lat == null || lng == null) return null;
-    if (lat.abs() > 90 || lng.abs() > 180) return null;
-    return LatLng(lat, lng);
+    if (!_pairIsValid(lat, lng)) return null;
+    return LatLng(lat!, lng!);
   }
 
   LatLng? fromRegex(String input, RegExp rx) {
@@ -85,18 +107,19 @@ LatLng? _latLngFromMapsUrl(String? url) {
 }
 
 LatLng? _branchLatLng(BranchData b) {
-  var lat = _parseCoordLoose(b.latitude);
-  var lng = _parseCoordLoose(b.langitude);
-  if (lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180) {
-    return LatLng(lat, lng);
-  }
+  // Prefer the dashboard Google Maps link — it is usually the most accurate source.
   final fromLink = _latLngFromMapsUrl(b.mapsUrl);
   if (fromLink != null) return fromLink;
-  // Some datasets store swapped columns; try reverse if plausible.
+
+  var lat = _parseCoordLoose(b.latitude);
+  var lng = _parseCoordLoose(b.langitude);
+  if (_pairIsValid(lat, lng)) {
+    return LatLng(lat!, lng!);
+  }
   lat = _parseCoordLoose(b.langitude);
   lng = _parseCoordLoose(b.latitude);
-  if (lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180) {
-    return LatLng(lat, lng);
+  if (_pairIsValid(lat, lng)) {
+    return LatLng(lat!, lng!);
   }
   return null;
 }
@@ -132,6 +155,7 @@ Future<void> openBranchMaps(BranchData b) async {
 }
 
 const LatLng _kDefaultMapCenter = LatLng(30.0444, 31.2357);
+const double _kBranchMapZoom = 13;
 
 class FindUsBranchesScreen extends HookWidget {
   const FindUsBranchesScreen({super.key});
@@ -141,6 +165,8 @@ class FindUsBranchesScreen extends HookWidget {
     final dispatch = useDispatch();
     final branches = useSelector<List<BranchData>>((s) => s.volvoData.branches);
     final loaded = useState(false);
+    final scrollController = useScrollController();
+    final mapSectionKey = useMemoized(GlobalKey.new, const []);
 
     useEffect(() {
       unawaited(
@@ -152,48 +178,61 @@ class FindUsBranchesScreen extends HookWidget {
       return null;
     }, const []);
 
-    final points = branches.map(_branchLatLng).whereType<LatLng>().toList();
-    final mapCenter = points.isEmpty
-        ? _kDefaultMapCenter
-        : LatLng(
-            points.map((p) => p.latitude).reduce((a, b) => a + b) /
-                points.length,
-            points.map((p) => p.longitude).reduce((a, b) => a + b) /
-                points.length,
-          );
-
-    final mapController = useMemoized(MapController.new, const []);
     final fitSignature = branches
         .map((b) => '${b.id}|${b.latitude}|${b.langitude}|${b.mapsUrl ?? ''}')
         .join('~');
+    final branchPins = useMemoized(() => _branchPins(branches), [fitSignature]);
+    final primaryPin = branchPins.isNotEmpty ? branchPins.first : null;
+    final mapCenter = primaryPin?.point ?? _kDefaultMapCenter;
 
-    void fitMapToBranches() {
-      final pts = branches.map(_branchLatLng).whereType<LatLng>().toList();
-      if (pts.isEmpty) return;
+    final mapController = useMemoized(MapController.new, const []);
+    final selectedBranchId = useState<int?>(null);
+    final mapReady = useState(false);
+
+    void initMapOnFirstBranch() {
+      if (primaryPin == null) return;
+      selectedBranchId.value = primaryPin.branch.id;
       try {
-        if (pts.length == 1) {
-          mapController.move(pts.first, 14);
-        } else {
-          mapController.fitBounds(
-            LatLngBounds.fromPoints(pts),
-            options: const FitBoundsOptions(
-              padding: EdgeInsets.fromLTRB(28, 28, 28, 28),
-              maxZoom: 16,
-            ),
-          );
-        }
+        mapController.move(primaryPin.point, _kBranchMapZoom);
       } catch (_) {}
     }
 
+    void focusBranchOnMap(BranchData b, {bool scrollToMap = false}) {
+      _BranchPin? pin;
+      for (final p in branchPins) {
+        if (p.branch.id == b.id) {
+          pin = p;
+          break;
+        }
+      }
+      if (pin == null) return;
+      selectedBranchId.value = b.id;
+      try {
+        mapController.move(pin.point, _kBranchMapZoom + 1.5);
+      } catch (_) {}
+      if (scrollToMap) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final ctx = mapSectionKey.currentContext;
+          if (ctx != null) {
+            Scrollable.ensureVisible(
+              ctx,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeInOut,
+            );
+          }
+        });
+      }
+    }
+
     useEffect(() {
+      if (!mapReady.value || primaryPin == null) return null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        fitMapToBranches();
+        initMapOnFirstBranch();
       });
       return null;
-    }, [fitSignature]);
+    }, [fitSignature, mapReady.value, primaryPin?.branch.id]);
 
-    final branchesWithPins =
-        branches.where((b) => _branchLatLng(b) != null).length;
+    final branchesWithPins = branchPins.length;
 
     return Scaffold(
       backgroundColor: backGroundColor,
@@ -213,12 +252,14 @@ class FindUsBranchesScreen extends HookWidget {
                   ),
                 )
               : CustomScrollView(
+                  controller: scrollController,
                   physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics(),
                   ),
                   slivers: [
                     SliverToBoxAdapter(
                       child: Padding(
+                        key: mapSectionKey,
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,10 +345,13 @@ class FindUsBranchesScreen extends HookWidget {
                                 mapController: mapController,
                                 options: MapOptions(
                                   center: mapCenter,
-                                  zoom: points.length <= 1 ? 12 : 10,
-                                  minZoom: 8,
+                                  zoom: _kBranchMapZoom,
+                                  minZoom: 5,
                                   maxZoom: 18,
-                                  onMapReady: fitMapToBranches,
+                                  onMapReady: () {
+                                    mapReady.value = true;
+                                    initMapOnFirstBranch();
+                                  },
                                 ),
                                 children: [
                                   TileLayer(
@@ -315,43 +359,36 @@ class FindUsBranchesScreen extends HookWidget {
                                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                                     userAgentPackageName: 'com.vauto.io',
                                   ),
-                                  if (points.isNotEmpty)
-                                    MarkerLayer(
-                                      markers: [
-                                        for (var i = 0;
-                                            i < branches.length;
-                                            i++)
-                                          if (_branchLatLng(branches[i]) !=
-                                              null)
-                                            Marker(
-                                              point:
-                                                  _branchLatLng(branches[i])!,
-                                              width: 44,
-                                              height: 44,
-                                              builder: (ctx) => Container(
-                                                decoration: BoxDecoration(
-                                                  color: whiteColor,
-                                                  shape: BoxShape.circle,
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: primaryColor
-                                                          .withValues(
-                                                              alpha: 0.35),
-                                                      blurRadius: 8,
-                                                      offset:
-                                                          const Offset(0, 2),
-                                                    ),
-                                                  ],
-                                                ),
-                                                child: Icon(
-                                                  Icons.location_on_rounded,
-                                                  color: primaryColor,
-                                                  size: 32,
-                                                ),
-                                              ),
+                                  MarkerLayer(
+                                    markers: [
+                                      for (final pin in branchPins)
+                                        Marker(
+                                          point: pin.point,
+                                          width: 36,
+                                          height: 36,
+                                          builder: (ctx) => GestureDetector(
+                                            onTap: () => focusBranchOnMap(
+                                              pin.branch,
                                             ),
-                                      ],
-                                    ),
+                                            child: Icon(
+                                              Icons.location_on,
+                                              size: 36,
+                                              color: selectedBranchId.value ==
+                                                      pin.branch.id
+                                                  ? primaryColor
+                                                  : primaryColor
+                                                      .withValues(alpha: 0.85),
+                                              shadows: const [
+                                                Shadow(
+                                                  blurRadius: 4,
+                                                  color: Colors.black26,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
@@ -395,7 +432,18 @@ class FindUsBranchesScreen extends HookWidget {
                             final b = branches[index];
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 14),
-                              child: _BranchLocationCard(branch: b),
+                              child: _BranchLocationCard(
+                                branch: b,
+                                onFocusMap: () {
+                                  final hasPin =
+                                      branchPins.any((p) => p.branch.id == b.id);
+                                  if (hasPin) {
+                                    focusBranchOnMap(b, scrollToMap: true);
+                                  } else {
+                                    unawaited(openBranchMaps(b));
+                                  }
+                                },
+                              ),
                             );
                           },
                           childCount: branches.length,
@@ -409,9 +457,13 @@ class FindUsBranchesScreen extends HookWidget {
 }
 
 class _BranchLocationCard extends StatelessWidget {
-  const _BranchLocationCard({required this.branch});
+  const _BranchLocationCard({
+    required this.branch,
+    required this.onFocusMap,
+  });
 
   final BranchData branch;
+  final VoidCallback onFocusMap;
 
   @override
   Widget build(BuildContext context) {
@@ -421,7 +473,7 @@ class _BranchLocationCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => openBranchMaps(branch),
+        onTap: onFocusMap,
         child: Ink(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),

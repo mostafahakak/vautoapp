@@ -1057,6 +1057,7 @@ Map<String, String> ar = {
   "loyalty_perk_platinum_all": "أعلى مستوى — أولوية ووصول حصري",
 
   "road_assist_winch_title": "أرقام سطحة السحب",
+  "road_assist_area_label": "المنطقة",
   "road_assist_disclaimer":
       "هذه الأرقام لمزودي سطحة سحب مستقلين. فولفو لا تقدم هذه الخدمة وليست مسؤولة عن الترتيبات أو الأسعار أو النتائج. نسّق كل شيء مباشرة مع المزود.",
   "road_assist_line_1": "القاهرة",

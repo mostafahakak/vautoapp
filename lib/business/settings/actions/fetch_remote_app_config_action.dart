@@ -36,10 +36,10 @@ class FetchRemoteAppConfigAction extends ReduxAction<AppState> {
         final p1 = m['winch_primary']?.toString().trim() ?? '';
         final p2 = m['winch_secondary']?.toString().trim() ?? '';
         if (p1.isNotEmpty) {
-          contacts.add(WinchContactData(name: 'Line 1', phoneE164: p1));
+          contacts.add(WinchContactData(phoneE164: p1));
         }
         if (p2.isNotEmpty) {
-          contacts.add(WinchContactData(name: 'Line 2', phoneE164: p2));
+          contacts.add(WinchContactData(phoneE164: p2));
         }
       }
       var def = m['app_theme_default']?.toString().trim() ?? 'light';

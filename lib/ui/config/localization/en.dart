@@ -560,6 +560,7 @@ Map<String, String> en = {
   "loyalty_perk_platinum_all": "Top tier — priority & exclusive access",
 
   "road_assist_winch_title": "Tow truck contacts",
+  "road_assist_area_label": "Area",
   "road_assist_disclaimer":
       "These numbers are for independent tow truck providers. Volvo does not operate this service and is not responsible for arrangements, pricing, or outcomes. You must coordinate everything directly with the provider.",
   "road_assist_line_1": "Cairo",
