@@ -230,6 +230,15 @@ jobs:
           # google_fonts 6.2.1 does not compile on current Dart; take the newest 6.x.
           flutter pub upgrade google_fonts
 
+      - name: Raise the iOS deployment target to 15.0 (Firebase 12 requirement)
+        run: |
+          set -euo pipefail
+          sed -i '' "s/^platform :ios, '13.0'/platform :ios, '15.0'/" ios/Podfile
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/Runner.xcodeproj/project.pbxproj
+          sed -i '' 's#<string>12.0</string>#<string>15.0</string>#' ios/Flutter/AppFrameworkInfo.plist || true
+          grep -n "platform :ios" ios/Podfile
+          grep -c "IPHONEOS_DEPLOYMENT_TARGET = 15.0" ios/Runner.xcodeproj/project.pbxproj
+
       - name: Install CocoaPods
         working-directory: ios
         run: |
