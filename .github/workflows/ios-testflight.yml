@@ -221,6 +221,9 @@ jobs:
         run: |
           set -euo pipefail
           flutter --version
+          # CI working copy only: the repo pins intl ^0.19.0, but current Flutter
+          # stable's flutter_localizations requires intl ^0.20.
+          sed -i '' 's/intl: ^0.19.0/intl: ^0.20.2/' pubspec.yaml
           flutter pub get
 
       - name: Install CocoaPods
