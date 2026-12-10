@@ -30,8 +30,13 @@ class UserData {
   /// [LoyaltyPoints.id] assigned in the admin dashboard.
   final int? userType;
   final int? loyaltyId;
-  /// Tier label from backend, e.g. silver, gold, prime — matches [LoyaltyPoints.type].
+  /// Tier label from backend: plus, premium, or elite.
   final String? loyaltyType;
+  final int? pointsValueEgp;
+  final int? spendLast12Months;
+  final int? spendToNextTier;
+  final String? nextTier;
+  final int? pointsExpiringSoon;
 
   UserData({
     required this.id,
@@ -48,6 +53,11 @@ class UserData {
     this.userType,
     this.loyaltyId,
     this.loyaltyType,
+    this.pointsValueEgp,
+    this.spendLast12Months,
+    this.spendToNextTier,
+    this.nextTier,
+    this.pointsExpiringSoon,
   });
 
   static DateTime? _parseDate(dynamic v) {
@@ -56,6 +66,14 @@ class UserData {
       return DateTime.tryParse(v.length >= 10 ? v.substring(0, 10) : v);
     }
     return null;
+  }
+
+  static int? _rewardInt(Map<String, dynamic> json, String key) {
+    final rewards = json['rewards'];
+    if (rewards is! Map) return null;
+    final v = rewards[key];
+    if (v is int) return v;
+    return int.tryParse('${v ?? ''}');
   }
 
   static String? _optionalString(dynamic v) {
@@ -88,6 +106,13 @@ class UserData {
           ? json['loyalty_id'] as int
           : int.tryParse('${json['loyalty_id'] ?? ''}'),
       loyaltyType: _optionalString(json['loyalty_type']),
+      pointsValueEgp: _rewardInt(json, 'points_value_egp'),
+      spendLast12Months: _rewardInt(json, 'spend_last_12_months'),
+      spendToNextTier: _rewardInt(json, 'spend_to_next_tier'),
+      nextTier: json['rewards'] is Map
+          ? _optionalString((json['rewards'] as Map)['next_tier'])
+          : null,
+      pointsExpiringSoon: _rewardInt(json, 'points_expiring_within_30_days'),
     );
   }
 
@@ -110,5 +135,12 @@ class UserData {
     'user_type': userType,
     'loyalty_id': loyaltyId,
     'loyalty_type': loyaltyType,
+    'rewards': {
+      'points_value_egp': pointsValueEgp,
+      'spend_last_12_months': spendLast12Months,
+      'spend_to_next_tier': spendToNextTier,
+      'next_tier': nextTier,
+      'points_expiring_within_30_days': pointsExpiringSoon,
+    },
   };
 }

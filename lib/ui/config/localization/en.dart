@@ -539,11 +539,26 @@ Map<String, String> en = {
   "loyalty_apply_theme": "Apply theme",
   "loyalty_active_prefix": "Active: ",
   "loyalty_your_points": "Your points",
+  "loyalty_points_value": "Worth {n} EGP",
   "loyalty_points_help":
-      "Points reflect your interaction with our center (services, visits). Tiers below are illustrative until connected to your live loyalty backend.",
-  "loyalty_your_tier": "Your tier (by points)",
+      "Every 20 points equals 1 EGP. Points last 12 months from the day they are earned, and can cover up to 20% of an invoice.",
+  "loyalty_welcome_note":
+      "A new account receives 20,000 points (1,000 EGP) once, after the first car is added.",
+  "loyalty_expiring": "{n} points expire within 30 days",
+  "loyalty_your_tier": "Your membership",
   "loyalty_all_tiers": "All tiers",
   "loyalty_from_points": "From {n} points",
+  "loyalty_spend_line": "Spent in the last 12 months: {n} EGP",
+  "loyalty_next_tier_line": "{n} EGP more to reach {tier}",
+  "loyalty_req_plus": "Starts when you register and add a car",
+  "loyalty_req_premium": "150,000 EGP spent within 12 months",
+  "loyalty_req_elite": "300,000 EGP spent within 12 months",
+  "loyalty_perk_plus":
+      "3.5% back: 0.7 point per EGP. 1,000 points after a completed app booking. 2.5% off accessories.",
+  "loyalty_perk_premium":
+      "5% back: 1 point per EGP. 2,000 points after a completed app booking. 5% off accessories, 50% off pickup and delivery.",
+  "loyalty_perk_elite":
+      "7.5% back: 1.5 points per EGP. 3,000 points after a completed app booking. Free winch up to 4 times a year, free pickup with maintenance.",
   "loyalty_pack_volvo_default": "Volvo (default)",
   "loyalty_pack_silver": "Silver",
   "loyalty_pack_gold": "Gold",
@@ -552,6 +567,9 @@ Map<String, String> en = {
   "loyalty_tier_silver": "Silver",
   "loyalty_tier_gold": "Gold",
   "loyalty_tier_platinum": "Platinum",
+  "loyalty_tier_plus": "Vauto Plus",
+  "loyalty_tier_premium": "Vauto Premium",
+  "loyalty_tier_elite": "Vauto Elite",
   "loyalty_perk_silver_current": "Earn points on every visit",
   "loyalty_perk_gold_current": "Bonus points on services",
   "loyalty_perk_platinum_current": "Priority booking & exclusive offers",

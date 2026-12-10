@@ -1036,11 +1036,26 @@ Map<String, String> ar = {
   "loyalty_apply_theme": "تطبيق المظهر",
   "loyalty_active_prefix": "النشط: ",
   "loyalty_your_points": "نقاطك",
+  "loyalty_points_value": "قيمتها {n} جنيه",
   "loyalty_points_help":
-      "تعكس النقاط تفاعلك مع مركزنا (الخدمات، الزيارات). المستويات أدناه توضيحية حتى ربط ولاء حي.",
-  "loyalty_your_tier": "مستواك (حسب النقاط)",
+      "كل ٢٠ نقطة = ١ جنيه. النقاط صالحة ١٢ شهراً من تاريخ اكتسابها، ويمكن استخدامها لتغطية ٢٠٪ من الفاتورة كحد أقصى.",
+  "loyalty_welcome_note":
+      "الحساب الجديد يحصل على ٢٠٬٠٠٠ نقطة (١٬٠٠٠ جنيه) مرة واحدة بعد إضافة أول سيارة.",
+  "loyalty_expiring": "{n} نقطة تنتهي خلال ٣٠ يوماً",
+  "loyalty_your_tier": "عضويتك",
   "loyalty_all_tiers": "جميع المستويات",
   "loyalty_from_points": "من {n} نقطة",
+  "loyalty_spend_line": "الإنفاق خلال آخر ١٢ شهراً: {n} جنيه",
+  "loyalty_next_tier_line": "يتبقى {n} جنيه للوصول إلى {tier}",
+  "loyalty_req_plus": "تبدأ عند التسجيل وإضافة سيارة",
+  "loyalty_req_premium": "إنفاق ١٥٠٬٠٠٠ جنيه خلال ١٢ شهراً",
+  "loyalty_req_elite": "إنفاق ٣٠٠٬٠٠٠ جنيه خلال ١٢ شهراً",
+  "loyalty_perk_plus":
+      "عائد ٣٫٥٪: ٠٫٧ نقطة لكل جنيه. ١٬٠٠٠ نقطة بعد اكتمال حجز من التطبيق. خصم ٢٫٥٪ على الإكسسوارات.",
+  "loyalty_perk_premium":
+      "عائد ٥٪: نقطة لكل جنيه. ٢٬٠٠٠ نقطة بعد اكتمال الحجز. خصم ٥٪ على الإكسسوارات و٥٠٪ على الاستلام والتسليم.",
+  "loyalty_perk_elite":
+      "عائد ٧٫٥٪: ١٫٥ نقطة لكل جنيه. ٣٬٠٠٠ نقطة بعد اكتمال الحجز. ونش مجاني حتى ٤ مرات سنوياً، واستلام مجاني مع الصيانة.",
   "loyalty_pack_volvo_default": "فولفو (افتراضي)",
   "loyalty_pack_silver": "فضي",
   "loyalty_pack_gold": "ذهبي",
@@ -1049,6 +1064,9 @@ Map<String, String> ar = {
   "loyalty_tier_silver": "فضي",
   "loyalty_tier_gold": "ذهبي",
   "loyalty_tier_platinum": "بلاتيني",
+  "loyalty_tier_plus": "Vauto Plus",
+  "loyalty_tier_premium": "Vauto Premium",
+  "loyalty_tier_elite": "Vauto Elite",
   "loyalty_perk_silver_current": "اكسب نقاطاً في كل زيارة",
   "loyalty_perk_gold_current": "نقاط إضافية على الخدمات",
   "loyalty_perk_platinum_current": "أولوية الحجز وعروض حصرية",

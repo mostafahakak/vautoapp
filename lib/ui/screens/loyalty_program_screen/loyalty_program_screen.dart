@@ -12,7 +12,7 @@ import 'package:volvo/ui/config/text_styles/text_styles.dart';
 import 'package:volvo/ui/config/text_utils.dart';
 import 'package:volvo/ui/custom_app_bar/custom_app_bar.dart';
 
-/// Loyalty points, tiers, and benefits. Tier pack accent applies on this screen (and the home tier badge) only.
+/// Vauto Rewards: 20 points = 1 EGP. Tiers follow 12-month spend.
 class LoyaltyProgramScreen extends HookWidget {
   const LoyaltyProgramScreen({super.key});
 
@@ -21,35 +21,23 @@ class LoyaltyProgramScreen extends HookWidget {
     useSelector<LoyaltyThemePack>((s) => s.auth.loyaltyThemePack);
     final user = useCurrentUser();
     final points = user?.mypoints ?? 0;
+    final egp = user?.pointsValueEgp ?? points ~/ 20;
     final nameKey = loyaltyTierNameKeyFor(
       adminLoyaltyType: user?.loyaltyType,
       points: points,
     );
+    final spend = user?.spendLast12Months;
+    final toNext = user?.spendToNextTier;
+    final nextTier = user?.nextTier;
+    final expiring = user?.pointsExpiringSoon ?? 0;
 
-    final tier = nameKey == 'loyalty_tier_platinum'
-        ? _Tier(
-            5000,
-            'loyalty_tier_platinum',
-            'loyalty_perk_platinum_current',
-            const Color(0xFF5C6BC0),
-          )
-        : nameKey == 'loyalty_tier_gold'
-            ? _Tier(
-                2000,
-                'loyalty_tier_gold',
-                'loyalty_perk_gold_current',
-                const Color(0xFFC5A028),
-              )
-            : _Tier(
-                0,
-                'loyalty_tier_silver',
-                'loyalty_perk_silver_current',
-                newGreyLightColor,
-              );
+    String tierLabel(String? raw) {
+      final key = loyaltyTierNameKeyFor(adminLoyaltyType: raw, points: 0);
+      return translate(context, key);
+    }
 
     return Scaffold(
-      appBar: CustomAppBar(
-          title: translate(context, 'Loyalty_program_menu')),
+      appBar: CustomAppBar(title: translate(context, 'Loyalty_program_menu')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -64,10 +52,29 @@ class LoyaltyProgramScreen extends HookWidget {
               text: '$points',
               style: TextStyles.h1Bold(size: 32),
             ),
+            const Gap(4),
+            TextUtils(
+              text: translate(context, 'loyalty_points_value').replaceAll('{n}', '$egp'),
+              style: TextStyles.h1Bold(size: 16),
+            ),
             const Gap(8),
             TextUtils(
               truncate: false,
               text: translate(context, 'loyalty_points_help'),
+              style: TextStyles.captionMedium(),
+            ),
+            if (expiring > 0) ...[
+              const Gap(8),
+              TextUtils(
+                truncate: false,
+                text: translate(context, 'loyalty_expiring').replaceAll('{n}', '$expiring'),
+                style: TextStyles.captionMedium(),
+              ),
+            ],
+            const Gap(8),
+            TextUtils(
+              truncate: false,
+              text: translate(context, 'loyalty_welcome_note'),
               style: TextStyles.captionMedium(),
             ),
             const Gap(24),
@@ -76,45 +83,35 @@ class LoyaltyProgramScreen extends HookWidget {
               style: TextStyles.h1Bold(size: 16),
             ),
             const Gap(12),
-            _tierCard(context, tier, true),
+            _tierCard(context, _tiers.firstWhere((t) => t.nameKey == nameKey), true),
+            if (spend != null) ...[
+              const Gap(12),
+              TextUtils(
+                truncate: false,
+                text: translate(context, 'loyalty_spend_line').replaceAll('{n}', '$spend'),
+                style: TextStyles.bodyMedium(),
+              ),
+            ],
+            if (toNext != null && toNext > 0 && nextTier != null) ...[
+              const Gap(4),
+              TextUtils(
+                truncate: false,
+                text: translate(context, 'loyalty_next_tier_line')
+                    .replaceAll('{tier}', tierLabel(nextTier))
+                    .replaceAll('{n}', '$toNext'),
+                style: TextStyles.bodyMedium(),
+              ),
+            ],
             const Gap(24),
             TextUtils(
               text: translate(context, 'loyalty_all_tiers'),
               style: TextStyles.h1Bold(size: 16),
             ),
             const Gap(12),
-            _tierCard(
-              context,
-              _Tier(
-                0,
-                'loyalty_tier_silver',
-                'loyalty_perk_silver_all',
-                newGreyLightColor,
-              ),
-              false,
-            ),
-            const Gap(8),
-            _tierCard(
-              context,
-              _Tier(
-                2000,
-                'loyalty_tier_gold',
-                'loyalty_perk_gold_all',
-                const Color(0xFFC5A028),
-              ),
-              false,
-            ),
-            const Gap(8),
-            _tierCard(
-              context,
-              _Tier(
-                5000,
-                'loyalty_tier_platinum',
-                'loyalty_perk_platinum_all',
-                const Color(0xFF5C6BC0),
-              ),
-              false,
-            ),
+            for (final tier in _tiers) ...[
+              _tierCard(context, tier, false),
+              const Gap(8),
+            ],
           ],
         ),
       ),
@@ -143,8 +140,8 @@ class LoyaltyProgramScreen extends HookWidget {
           ),
           const Gap(4),
           TextUtils(
-            text: translate(context, 'loyalty_from_points')
-                .replaceAll('{n}', '${t.threshold}'),
+            truncate: false,
+            text: translate(context, t.requirementKey),
             style: TextStyles.subtitleMedium(),
           ),
           const Gap(8),
@@ -160,10 +157,15 @@ class LoyaltyProgramScreen extends HookWidget {
 }
 
 class _Tier {
-  final int threshold;
   final String nameKey;
+  final String requirementKey;
   final String perkKey;
-  final Color color;
 
-  _Tier(this.threshold, this.nameKey, this.perkKey, this.color);
+  const _Tier(this.nameKey, this.requirementKey, this.perkKey);
 }
+
+const _tiers = <_Tier>[
+  _Tier('loyalty_tier_plus', 'loyalty_req_plus', 'loyalty_perk_plus'),
+  _Tier('loyalty_tier_premium', 'loyalty_req_premium', 'loyalty_perk_premium'),
+  _Tier('loyalty_tier_elite', 'loyalty_req_elite', 'loyalty_perk_elite'),
+];

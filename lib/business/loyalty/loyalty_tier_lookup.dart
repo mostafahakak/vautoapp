@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Accent color for Silver / Gold / Platinum tiers (matches loyalty accent palette).
+/// Accent color for Plus / Premium / Elite.
 Color loyaltyTierAccentColor({
   String? adminLoyaltyType,
   required int points,
@@ -10,25 +10,20 @@ Color loyaltyTierAccentColor({
     points: points,
   );
   switch (key) {
-    case 'loyalty_tier_platinum':
-      return const Color(0xFF5C6BC0);
-    case 'loyalty_tier_gold':
+    case 'loyalty_tier_elite':
+      return const Color(0xFF1A237E);
+    case 'loyalty_tier_premium':
       return const Color(0xFFC5A028);
     default:
-      return const Color(0xFF78909C);
+      return const Color(0xFF607D8B);
   }
 }
 
-/// Resolves a loyalty tier label (used on home + loyalty program) from admin [UserData.loyaltyType] or [points] thresholds.
+/// Tier comes from the account (Plus, Premium, Elite), not from the point balance.
 String loyaltyTierNameKeyFor({String? adminLoyaltyType, required int points}) {
-  if (adminLoyaltyType != null && adminLoyaltyType.trim().isNotEmpty) {
-    final t = adminLoyaltyType.toLowerCase();
-    if (t.contains('platin')) return 'loyalty_tier_platinum';
-    if (t.contains('gold')) return 'loyalty_tier_gold';
-    if (t.contains('silver')) return 'loyalty_tier_silver';
-    if (t.contains('prime')) return 'loyalty_tier_gold';
-  }
-  if (points >= 5000) return 'loyalty_tier_platinum';
-  if (points >= 2000) return 'loyalty_tier_gold';
-  return 'loyalty_tier_silver';
+  if (points < 0) return 'loyalty_tier_plus';
+  final t = (adminLoyaltyType ?? '').toLowerCase();
+  if (t.contains('elite') || t.contains('platin')) return 'loyalty_tier_elite';
+  if (t.contains('premium') || t.contains('gold')) return 'loyalty_tier_premium';
+  return 'loyalty_tier_plus';
 }
