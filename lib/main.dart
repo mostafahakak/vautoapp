@@ -15,37 +15,33 @@ import 'package:volvo/ui/app.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
-@pragma('vm:entry-point')
-Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  if (!kFirebaseStorageEnabled) return;
+/// iOS configures Firebase in AppDelegate before the APNs token arrives.
+/// A second [Firebase.initializeApp] throws duplicate-app; that is success.
+Future<void> ensureFirebaseInitialized() async {
+  if (!kFirebaseStorageEnabled || Firebase.apps.isNotEmpty) return;
   try {
-    if (Platform.isAndroid) {
+    if (kIsWeb) {
+      debugPrint('Firebase: web not configured.');
+    } else if (Platform.isAndroid) {
       await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
     } else if (Platform.isIOS) {
       await Firebase.initializeApp(options: DefaultFirebaseOptions.ios);
     }
-  } catch (_) {
-    // ignore
+  } catch (e, st) {
+    debugPrint('Firebase.initializeApp failed: $e\n$st');
   }
+}
+
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await ensureFirebaseInitialized();
 }
 
 main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (kFirebaseStorageEnabled) {
-    try {
-      // Android: uses google-services.json. iOS: add app in Firebase + GoogleService-Info.plist, then update [DefaultFirebaseOptions.ios].
-      if (kIsWeb) {
-        debugPrint('Firebase: web not configured.');
-      } else if (Platform.isAndroid) {
-        await Firebase.initializeApp(
-            options: DefaultFirebaseOptions.android);
-      } else if (Platform.isIOS) {
-        await Firebase.initializeApp(options: DefaultFirebaseOptions.ios);
-      }
-    } catch (e, st) {
-      debugPrint('Firebase.initializeApp failed: $e\n$st');
-    }
-  }
+  // Android: google-services.json. iOS: AppDelegate configures from
+  // GoogleService-Info.plist first; this fills in only if that did not run.
+  await ensureFirebaseInitialized();
   if (kFirebaseStorageEnabled && !kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   }
