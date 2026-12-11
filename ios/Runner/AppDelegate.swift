@@ -39,23 +39,20 @@ import FirebaseCore
     _ application: UIApplication,
     didReceiveRemoteNotification userInfo: [AnyHashable: Any],
     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
-  ) -> Bool {
-    // firebase_messaging does not forward this push to Auth (its Auth import
-    // is compiled out). The silent phone-auth notification has to reach Auth
-    // or the SMS session is rejected when the code is submitted.
+  ) {
+    // FlutterAppDelegate forwards this handler to plugins and does not call it.
+    // The plugin that accepts the notification calls it, including later from
+    // a background task. Call it here only when Auth consumes the push and
+    // super is skipped, so it is not invoked twice.
     if FirebaseApp.app() != nil, Auth.auth().canHandleNotification(userInfo) {
       completionHandler(.noData)
-      return true
+      return
     }
-    let handled = super.application(
+    super.application(
       application,
       didReceiveRemoteNotification: userInfo,
       fetchCompletionHandler: completionHandler
     )
-    if !handled {
-      completionHandler(.noData)
-    }
-    return handled
   }
 
   override func application(
