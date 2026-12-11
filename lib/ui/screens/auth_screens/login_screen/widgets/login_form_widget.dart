@@ -20,6 +20,7 @@ import 'package:volvo/ui/config/text_styles/text_styles.dart';
 import 'package:volvo/ui/config/text_utils.dart';
 import 'package:volvo/ui/config/ui.dart';
 import 'package:volvo/ui/screens/auth_screens/choose_your_car_screen/choose_your_car_screen.dart';
+import 'package:volvo/ui/screens/auth_screens/ios_apns_phone_auth.dart';
 import 'package:volvo/ui/screens/auth_screens/social_auth_helper.dart';
 import 'package:volvo/ui/screens/auth_screens/signup_screen/signup_screen.dart';
 import 'package:volvo/ui/screens/home_screen/home_screen.dart';
@@ -86,7 +87,7 @@ class LoginFormWidget extends HookWidget {
       return null;
     }, [error]);
 
-    void sendOtp({bool resend = false}) {
+    Future<void> sendOtp({bool resend = false}) async {
       otpDisabledAfterAuto.value = false;
       otpDigits.value = '';
       final maxLen = maxNationalPhoneDigits(dialCode.value);
@@ -114,6 +115,12 @@ class LoginFormWidget extends HookWidget {
         return;
       }
       dispatch(SetAuthLoadingAction(true));
+      // iOS rejects the SMS session with "Invalid token." until Auth has the APNs token.
+      await ensureApnsTokenForPhoneAuth();
+      if (!context.mounted) {
+        dispatch(SetAuthLoadingAction(false));
+        return;
+      }
       FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: e164,
         timeout: const Duration(seconds: 120),
