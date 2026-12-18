@@ -546,7 +546,7 @@ Map<String, String> en = {
       "A new account receives 20,000 points (1,000 EGP) once, after the first car is added.",
   "loyalty_expiring": "{n} points expire within 30 days",
   "loyalty_your_tier": "Your membership",
-  "loyalty_all_tiers": "All tiers",
+  "loyalty_all_tiers": "Other tiers",
   "loyalty_from_points": "From {n} points",
   "loyalty_spend_line": "Spent in the last 12 months: {n} EGP",
   "loyalty_next_tier_line": "{n} EGP more to reach {tier}",

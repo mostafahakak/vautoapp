@@ -31,20 +31,20 @@ class LoginScreen extends HookWidget {
             Gap(10.h),
             TextUtils(
               text: translate(context, 'login_lets_sign_you_in'),
-              style: TextStyles.h1Bold(),
+              style: TextStyles.h1Bold(color:Theme.of(context).colorScheme.onSurface),
             ),
             const Gap(10),
             TextUtils(
               width: 70.w,
               truncate: false,
               text: translate(context, 'login_welcome_back'),
-              style: TextStyles.h2Medium(),
+              style: TextStyles.h2Medium(color:Theme.of(context).colorScheme.onSurface),
             ),
             TextUtils(
               width: 70.w,
               truncate: false,
               text: translate(context, 'login_youve_been_missed'),
-              style: TextStyles.h2Medium(),
+              style: TextStyles.h2Medium(color:Theme.of(context).colorScheme.onSurface),
             ),
             const Gap(60),
             const LoginFormWidget(),

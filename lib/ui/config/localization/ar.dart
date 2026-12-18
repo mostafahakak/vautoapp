@@ -1043,7 +1043,7 @@ Map<String, String> ar = {
       "الحساب الجديد يحصل على ٢٠٬٠٠٠ نقطة (١٬٠٠٠ جنيه) مرة واحدة بعد إضافة أول سيارة.",
   "loyalty_expiring": "{n} نقطة تنتهي خلال ٣٠ يوماً",
   "loyalty_your_tier": "عضويتك",
-  "loyalty_all_tiers": "جميع المستويات",
+  "loyalty_all_tiers": "الفئات الأخرى",
   "loyalty_from_points": "من {n} نقطة",
   "loyalty_spend_line": "الإنفاق خلال آخر ١٢ شهراً: {n} جنيه",
   "loyalty_next_tier_line": "يتبقى {n} جنيه للوصول إلى {tier}",

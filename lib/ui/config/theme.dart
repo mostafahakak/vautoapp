@@ -45,7 +45,7 @@ class AppTheme {
   }
 
   static ThemeData darkTheme() {
-    final p = primaryColor;
+    const p = Color(0xff98caff);
     const surface = Color(0xFF1A1D24);
     return ThemeData(
       brightness: Brightness.dark,
@@ -63,7 +63,7 @@ class AppTheme {
         ),
         border: InputBorder.none,
         contentPadding: const EdgeInsets.all(20.0),
-        hintStyle: _subTitleDark().copyWith(color: coolGrey),
+        hintStyle: _subTitleDark().copyWith(color: Colors.white70),
       ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: p,

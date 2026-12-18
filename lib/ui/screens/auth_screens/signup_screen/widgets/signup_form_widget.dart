@@ -30,12 +30,16 @@ class SignupFormWidget extends HookWidget {
   final String prefillFirstName;
   final String prefillLastName;
   final String prefillEmail;
+  final String initialPhone;
+  final String initialDial;
 
   const SignupFormWidget({
     super.key,
     this.prefillFirstName = '',
     this.prefillLastName = '',
     this.prefillEmail = '',
+    this.initialPhone = '',
+    this.initialDial = '+20',
   });
 
   @override
@@ -47,10 +51,10 @@ class SignupFormWidget extends HookWidget {
 
     final firstNameCtrl = useTextEditingController(text: prefillFirstName);
     final lastNameCtrl = useTextEditingController(text: prefillLastName);
-    final phoneCtrl = useTextEditingController();
+    final phoneCtrl = useTextEditingController(text: initialPhone);
     final otpDigits = useState('');
     final step = useState(0);
-    final dialCode = useState('+20');
+    final dialCode = useState(initialDial);
     final verificationId = useState<String?>(null);
     final resendToken = useState<int?>(null);
     final socialEmail = useState<String>(prefillEmail);
@@ -100,8 +104,7 @@ class SignupFormWidget extends HookWidget {
       final ln = lastNameCtrl.text.trim();
       if (fn.isEmpty || ln.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(translate(context, 'snack_enter_names'))),
+          SnackBar(content: Text(translate(context, 'snack_enter_names'))),
         );
         return;
       }
@@ -125,8 +128,7 @@ class SignupFormWidget extends HookWidget {
       final e164 = toE164(dialCode.value, phoneCtrl.text);
       if (e164.length < 8) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(translate(context, 'snack_enter_phone'))),
+          SnackBar(content: Text(translate(context, 'snack_enter_phone'))),
         );
         return;
       }
@@ -162,8 +164,8 @@ class SignupFormWidget extends HookWidget {
           dispatch(SetAuthLoadingAction(false));
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-                content: Text(e.message ??
-                    translate(context, 'error_sms_failed'))),
+                content:
+                    Text(e.message ?? translate(context, 'error_sms_failed'))),
           );
         },
         codeSent: (String vid, int? forceResendingToken) {
@@ -181,8 +183,7 @@ class SignupFormWidget extends HookWidget {
       final code = (smsFromPinField ?? otpDigits.value).trim();
       if (vid == null || code.length != 6) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(translate(context, 'snack_enter_sms_code'))),
+          SnackBar(content: Text(translate(context, 'snack_enter_sms_code'))),
         );
         return;
       }
@@ -192,8 +193,7 @@ class SignupFormWidget extends HookWidget {
           verificationId: vid,
           smsCode: code,
         );
-        final userCred =
-            await FirebaseAuth.instance.signInWithCredential(cred);
+        final userCred = await FirebaseAuth.instance.signInWithCredential(cred);
         final token = await userCred.user?.getIdToken();
         if (token == null) {
           dispatch(SetAuthLoadingAction(false));
@@ -214,8 +214,8 @@ class SignupFormWidget extends HookWidget {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(e.message ??
-                  translate(context, 'error_invalid_code'))),
+              content:
+                  Text(e.message ?? translate(context, 'error_invalid_code'))),
         );
       } catch (e) {
         dispatch(SetAuthLoadingAction(false));
@@ -246,7 +246,8 @@ class SignupFormWidget extends HookWidget {
           const Gap(16),
           TextUtils(
             text: translate(context, 'login_or'),
-            style: TextStyles.subtitleMedium(size: 16),
+            style: TextStyles.subtitleMedium(
+                size: 16, color: Theme.of(context).colorScheme.onSurface),
           ),
           const Gap(16),
           Row(
@@ -281,12 +282,14 @@ class SignupFormWidget extends HookWidget {
             children: [
               CountryCodePicker(
                 onChanged: (c) => dialCode.value = c.dialCode ?? '+20',
-                initialSelection: 'EG',
+                initialSelection: initialDial,
                 favorite: const ['+20', 'EG'],
                 showCountryOnly: false,
                 showOnlyCountryWhenClosed: false,
                 alignLeft: false,
-                textStyle: const TextStyle(color: Colors.black, fontSize: 15),
+                textStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 15),
                 dialogTextStyle: const TextStyle(color: Colors.black),
                 searchDecoration: const InputDecoration(
                   hintText: 'Search',
@@ -297,7 +300,8 @@ class SignupFormWidget extends HookWidget {
                 child: TextField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  style: const TextStyle(color: Colors.black),
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.onSurface),
                   maxLength: maxDigits,
                   inputFormatters: <TextInputFormatter>[
                     FilteringTextInputFormatter.digitsOnly,
@@ -306,7 +310,8 @@ class SignupFormWidget extends HookWidget {
                   decoration: InputDecoration(
                     labelText: translate(context, 'login_phone_label'),
                     counterText: '',
-                    labelStyle: const TextStyle(color: Colors.black87),
+                    labelStyle: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -330,7 +335,8 @@ class SignupFormWidget extends HookWidget {
       children: [
         TextUtils(
           text: translate(context, 'login_enter_code_title'),
-          style: TextStyles.h2Medium(),
+          style: TextStyles.h2Medium(
+              color: Theme.of(context).colorScheme.onSurface),
         ),
         const Gap(16),
         PinCodeTextField(
@@ -339,6 +345,7 @@ class SignupFormWidget extends HookWidget {
           length: 6,
           keyboardType: TextInputType.number,
           onChanged: (v) => otpDigits.value = v,
+          textStyle: const TextStyle(color: Colors.black, fontSize: 20),
           pinTheme: PinTheme(
             shape: PinCodeFieldShape.box,
             borderRadius: BorderRadius.circular(8),
@@ -366,7 +373,8 @@ class SignupFormWidget extends HookWidget {
               : () => sendOtp(resend: resendToken.value != null),
           child: TextUtils(
             text: translate(context, 'login_resend_code'),
-            style: TextStyles.subtitleMedium(color: primaryColor),
+            style: TextStyles.subtitleMedium(
+                color: Theme.of(context).colorScheme.primary),
           ),
         ),
         TextButton(
@@ -376,7 +384,8 @@ class SignupFormWidget extends HookWidget {
           },
           child: TextUtils(
             text: translate(context, 'signup_back'),
-            style: TextStyles.subtitleMedium(color: primaryColor),
+            style: TextStyles.subtitleMedium(
+                color: Theme.of(context).colorScheme.primary),
           ),
         ),
       ],
@@ -398,9 +407,11 @@ class _SignupSocialButtons extends StatelessWidget {
       onResult(result);
     } catch (e) {
       if (!context.mounted) return;
-      if (e.toString().contains('cancelled') || e.toString().contains('cancel')) return;
+      if (e.toString().contains('cancelled') || e.toString().contains('cancel'))
+        return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: errorPrimaryColor),
+        SnackBar(
+            content: Text(e.toString()), backgroundColor: errorPrimaryColor),
       );
     }
   }
@@ -451,7 +462,8 @@ class _SignupSocialButtons extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           backgroundColor: backgroundColor,
           side: BorderSide(color: borderColor ?? backgroundColor),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -461,12 +473,17 @@ class _SignupSocialButtons extends StatelessWidget {
                 'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
                 height: 20,
                 width: 20,
-                errorBuilder: (_, __, ___) => Icon(Icons.g_mobiledata, size: 24, color: textColor),
+                errorBuilder: (_, __, ___) =>
+                    Icon(Icons.g_mobiledata, size: 24, color: textColor),
               )
             else if (icon != null)
               Icon(icon, color: textColor, size: 24),
             const SizedBox(width: 12),
-            Text(label, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w500)),
+            Text(label,
+                style: TextStyle(
+                    color: textColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500)),
           ],
         ),
       ),

@@ -1,3 +1,6 @@
+import 'package:volvo/data/injector.dart';
+import 'package:volvo/data/datasources/remote/volvo_api_service.dart';
+import 'package:volvo/data/utils/api_errors.dart';
 import 'dart:io' show Platform;
 
 import 'package:country_code_picker/country_code_picker.dart';
@@ -36,12 +39,14 @@ class LoginFormWidget extends HookWidget {
     final error = useAuthError();
 
     final phoneCtrl = useTextEditingController();
+
     /// Pin code without [useTextEditingController] — PinCodeFields + hooks both dispose the controller.
     final otpDigits = useState('');
     final step = useState(0);
     final dialCode = useState('+20');
     final verificationId = useState<String?>(null);
     final resendToken = useState<int?>(null);
+
     /// True after instant SMS verification succeeded — skip manual OTP to avoid double sign-in.
     final otpDisabledAfterAuto = useRef(false);
 
@@ -86,7 +91,7 @@ class LoginFormWidget extends HookWidget {
       return null;
     }, [error]);
 
-    void sendOtp({bool resend = false}) {
+    Future<void> sendOtp({bool resend = false}) async {
       otpDisabledAfterAuto.value = false;
       otpDigits.value = '';
       final maxLen = maxNationalPhoneDigits(dialCode.value);
@@ -108,12 +113,37 @@ class LoginFormWidget extends HookWidget {
       final e164 = toE164(dialCode.value, phoneCtrl.text);
       if (e164.length < 8) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(translate(context, 'snack_enter_phone'))),
+          SnackBar(content: Text(translate(context, 'snack_enter_phone'))),
         );
         return;
       }
       dispatch(SetAuthLoadingAction(true));
+      if (!resend) {
+        try {
+          final response = await locator<VolvoApiService>()
+              .checkMobileRegistered(mobileE164: e164);
+          final exists = parseVolvoDataMap(response.data)?['exists'];
+          if (response.statusCode != 200 || exists is! bool)
+            throw StateError('Account lookup failed');
+          if (!context.mounted) return;
+          if (!exists) {
+            dispatch(SetAuthLoadingAction(false));
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SignupScreen(
+                    initialPhone: phoneCtrl.text,
+                    initialDial: dialCode.value)));
+            return;
+          }
+        } catch (_) {
+          dispatch(SetAuthLoadingAction(false));
+          if (context.mounted)
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(Directionality.of(context) == TextDirection.rtl
+                    ? 'تعذر التحقق من الرقم. حاول مرة أخرى'
+                    : 'Could not check this number. Please retry.')));
+          return;
+        }
+      }
       FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: e164,
         timeout: const Duration(seconds: 120),
@@ -146,8 +176,8 @@ class LoginFormWidget extends HookWidget {
           dispatch(SetAuthLoadingAction(false));
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-                content: Text(e.message ??
-                    translate(context, 'error_sms_failed'))),
+                content:
+                    Text(e.message ?? translate(context, 'error_sms_failed'))),
           );
         },
         codeSent: (String vid, int? forceResendingToken) {
@@ -166,8 +196,7 @@ class LoginFormWidget extends HookWidget {
       final code = (smsFromPinField ?? otpDigits.value).trim();
       if (vid == null || code.length != 6) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(translate(context, 'snack_enter_sms_code'))),
+          SnackBar(content: Text(translate(context, 'snack_enter_sms_code'))),
         );
         return;
       }
@@ -177,8 +206,7 @@ class LoginFormWidget extends HookWidget {
           verificationId: vid,
           smsCode: code,
         );
-        final userCred =
-            await FirebaseAuth.instance.signInWithCredential(cred);
+        final userCred = await FirebaseAuth.instance.signInWithCredential(cred);
         final token = await userCred.user?.getIdToken();
         if (token == null) {
           dispatch(SetAuthLoadingAction(false));
@@ -196,8 +224,8 @@ class LoginFormWidget extends HookWidget {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(e.message ??
-                  translate(context, 'error_invalid_code'))),
+              content:
+                  Text(e.message ?? translate(context, 'error_invalid_code'))),
         );
       } catch (e) {
         dispatch(SetAuthLoadingAction(false));
@@ -222,7 +250,9 @@ class LoginFormWidget extends HookWidget {
                 showCountryOnly: false,
                 showOnlyCountryWhenClosed: false,
                 alignLeft: false,
-                textStyle: const TextStyle(color: Colors.black, fontSize: 15),
+                textStyle: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 15),
                 dialogTextStyle: const TextStyle(color: Colors.black),
                 searchDecoration: const InputDecoration(
                   hintText: 'Search',
@@ -233,7 +263,8 @@ class LoginFormWidget extends HookWidget {
                 child: TextField(
                   controller: phoneCtrl,
                   keyboardType: TextInputType.phone,
-                  style: const TextStyle(color: Colors.black),
+                  style:
+                      TextStyle(color: Theme.of(context).colorScheme.onSurface),
                   maxLength: maxDigits,
                   inputFormatters: <TextInputFormatter>[
                     FilteringTextInputFormatter.digitsOnly,
@@ -242,7 +273,8 @@ class LoginFormWidget extends HookWidget {
                   decoration: InputDecoration(
                     labelText: translate(context, 'login_phone_label'),
                     counterText: '',
-                    labelStyle: const TextStyle(color: Colors.black87),
+                    labelStyle: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -260,7 +292,8 @@ class LoginFormWidget extends HookWidget {
           const Gap(12),
           TextUtils(
             text: translate(context, 'login_or'),
-            style: TextStyles.subtitleMedium(size: 16),
+            style: TextStyles.subtitleMedium(
+                size: 16, color: Theme.of(context).colorScheme.onSurface),
           ),
           const Gap(16),
           _SocialLoginButtons(dispatch: dispatch, context: context),
@@ -273,7 +306,8 @@ class LoginFormWidget extends HookWidget {
       children: [
         TextUtils(
           text: translate(context, 'login_enter_code_title'),
-          style: TextStyles.h2Medium(),
+          style: TextStyles.h2Medium(
+              color: Theme.of(context).colorScheme.onSurface),
         ),
         const Gap(16),
         PinCodeTextField(
@@ -282,6 +316,7 @@ class LoginFormWidget extends HookWidget {
           length: 6,
           keyboardType: TextInputType.number,
           onChanged: (v) => otpDigits.value = v,
+          textStyle: const TextStyle(color: Colors.black, fontSize: 20),
           pinTheme: PinTheme(
             shape: PinCodeFieldShape.box,
             borderRadius: BorderRadius.circular(8),
@@ -315,7 +350,8 @@ class LoginFormWidget extends HookWidget {
                 },
           child: TextUtils(
             text: translate(context, 'login_resend_code'),
-            style: TextStyles.subtitleMedium(color: primaryColor),
+            style: TextStyles.subtitleMedium(
+                color: Theme.of(context).colorScheme.primary),
           ),
         ),
         TextButton(
@@ -326,7 +362,8 @@ class LoginFormWidget extends HookWidget {
           },
           child: TextUtils(
             text: translate(context, 'login_change_phone'),
-            style: TextStyles.subtitleMedium(color: primaryColor),
+            style: TextStyles.subtitleMedium(
+                color: Theme.of(context).colorScheme.primary),
           ),
         ),
       ],
@@ -378,9 +415,11 @@ class _SocialLoginButtons extends StatelessWidget {
     } catch (e) {
       dispatch(SetAuthLoadingAction(false));
       if (!context.mounted) return;
-      if (e.toString().contains('cancelled') || e.toString().contains('cancel')) return;
+      if (e.toString().contains('cancelled') || e.toString().contains('cancel'))
+        return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString()), backgroundColor: errorPrimaryColor),
+        SnackBar(
+            content: Text(e.toString()), backgroundColor: errorPrimaryColor),
       );
     }
   }
@@ -428,7 +467,8 @@ class _SocialLoginButtons extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           backgroundColor: backgroundColor,
           side: BorderSide(color: borderColor ?? backgroundColor),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -438,12 +478,17 @@ class _SocialLoginButtons extends StatelessWidget {
                 'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
                 height: 20,
                 width: 20,
-                errorBuilder: (_, __, ___) => Icon(Icons.g_mobiledata, size: 24, color: textColor),
+                errorBuilder: (_, __, ___) =>
+                    Icon(Icons.g_mobiledata, size: 24, color: textColor),
               )
             else if (icon != null)
               Icon(icon, color: textColor, size: 24),
             const SizedBox(width: 12),
-            Text(label, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w500)),
+            Text(label,
+                style: TextStyle(
+                    color: textColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500)),
           ],
         ),
       ),

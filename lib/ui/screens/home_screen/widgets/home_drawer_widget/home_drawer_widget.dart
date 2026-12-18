@@ -1,3 +1,4 @@
+import 'customer_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_sizer/flutter_sizer.dart';
@@ -69,8 +70,11 @@ class HomeDrawerWidget extends HookWidget {
                     Navigator.pop(context);
                     UI.push(context, const LoyaltyProgramScreen());
                   }, context),
-                _listTileWidget(Assets.feedback,
-                    translate(context, 'Feedback_menu'), () {}, context),
+                _listTileWidget(
+                    Assets.feedback, translate(context, 'Feedback_menu'), () {
+                  Navigator.pop(context);
+                  UI.push(context, const CustomerPage('Feedback_menu'));
+                }, context),
                 _listTileWidget(Assets.findUs, translate(context, 'Find_Us'),
                     () {
                   Navigator.pop(context);
@@ -85,10 +89,17 @@ class HomeDrawerWidget extends HookWidget {
                     message: 'Hello, I would like to contact Volvo.',
                   );
                 }, context),
-                _listTileWidget(Assets.aboutUs,
-                    translate(context, 'About_Us_menu'), () {}, context),
-                _listTileWidget(Assets.ourServices,
-                    translate(context, 'Our_Services_menu'), () {}, context),
+                _listTileWidget(
+                    Assets.aboutUs, translate(context, 'About_Us_menu'), () {
+                  Navigator.pop(context);
+                  UI.push(context, const CustomerPage('About_Us_menu'));
+                }, context),
+                _listTileWidget(
+                    Assets.ourServices, translate(context, 'Our_Services_menu'),
+                    () {
+                  Navigator.pop(context);
+                  UI.push(context, const CustomerPage('Our_Services_menu'));
+                }, context),
               ],
             ),
             Column(

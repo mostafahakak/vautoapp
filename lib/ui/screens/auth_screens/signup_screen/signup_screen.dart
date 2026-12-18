@@ -14,12 +14,16 @@ class SignupScreen extends HookWidget {
   final String prefillFirstName;
   final String prefillLastName;
   final String prefillEmail;
+  final String initialPhone;
+  final String initialDial;
 
   const SignupScreen({
     super.key,
     this.prefillFirstName = '',
     this.prefillLastName = '',
     this.prefillEmail = '',
+    this.initialPhone = '',
+    this.initialDial = '+20',
   });
 
   @override
@@ -28,8 +32,7 @@ class SignupScreen extends HookWidget {
     return Stack(
       children: [
         Scaffold(
-          appBar: CustomAppBar(
-              title: translate(context, 'app_title_sign_up')),
+          appBar: CustomAppBar(title: translate(context, 'app_title_sign_up')),
           body: SingleChildScrollView(
             child: Padding(
               padding: const EdgeInsets.all(24.0),
@@ -38,20 +41,25 @@ class SignupScreen extends HookWidget {
                   children: [
                     TextUtils(
                       text: translate(context, 'signup_creating_account_title'),
-                      style: TextStyles.h1Bold(),
+                      style: TextStyles.h1Bold(
+                          color: Theme.of(context).colorScheme.onSurface),
                     ),
                     const Gap(10),
                     TextUtils(
                       width: 70.w,
                       truncate: false,
-                      text: translate(context, 'signup_creating_account_subtitle'),
-                      style: TextStyles.h2Medium(),
+                      text: translate(
+                          context, 'signup_creating_account_subtitle'),
+                      style: TextStyles.h2Medium(
+                          color: Theme.of(context).colorScheme.onSurface),
                     ),
                     Gap(12),
                     SignupFormWidget(
                       prefillFirstName: prefillFirstName,
                       prefillLastName: prefillLastName,
                       prefillEmail: prefillEmail,
+                      initialPhone: initialPhone,
+                      initialDial: initialDial,
                     ),
                     const Gap(40),
                     const SignInButtonWidget()
